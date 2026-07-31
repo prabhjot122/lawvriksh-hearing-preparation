@@ -1,47 +1,49 @@
 import { useEffect, useRef, useState } from "react"
 import type { ReactNode } from "react"
+import { createPortal } from "react-dom"
 import {
   AlertCircle,
   BookMarked,
   Check,
   ChevronDown,
-  ChevronRight,
-  FileText,
   FolderKanban,
+  Gauge,
   Home,
+  LogOut,
   MessageCircleMore,
   PanelLeftClose,
   PanelLeftOpen,
-  Plus,
   Search,
+  Settings,
   Sparkles,
   SquarePen,
-  Upload,
+  User,
 } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
-  findMatterNavGroupId,
-  getAttentionPlaybooks,
-  getChamberPlaybooks,
   getMatter,
-  getPersonalPlaybooks,
   getRecentMatters,
-  getRecentPlaybooks,
   matterNavGroups,
   matters,
   type Matter,
   type MatterPageKey,
-  type Playbook,
 } from "@/lib/workspace-data"
+import {
+  getAttentionPlaybooksForSidebar,
+  getChamberPlaybooksForSidebar,
+  getPersonalPlaybooksForSidebar,
+  getRecentPlaybooksForSidebar,
+  type SidebarPlaybook,
+} from "@/lib/playbook-data"
 
 export type GlobalPage = "home" | "ask" | "matters" | "playbooks"
 export type AskMode = "chat" | "draft"
@@ -60,18 +62,6 @@ const globalNavItems: { key: GlobalPage; label: string; icon: LucideIcon }[] = [
   { key: "playbooks", label: "Playbooks", icon: BookMarked },
 ]
 
-const GROUP_STATE_KEY = "lawvriksh:matter-nav-groups"
-
-function loadGroupState(): Record<string, boolean> {
-  try {
-    const raw = localStorage.getItem(GROUP_STATE_KEY)
-    if (raw) return JSON.parse(raw)
-  } catch {
-    // ignore malformed storage
-  }
-  return Object.fromEntries(matterNavGroups.map((group) => [group.id, true]))
-}
-
 export function MatterSwitcher({
   selectedId,
   onSelect,
@@ -85,26 +75,43 @@ export function MatterSwitcher({
 }) {
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState("")
+  const [panelPos, setPanelPos] = useState({ top: 0, left: 0, width: 260 })
   const containerRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!open) return
     const handleClick = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) setOpen(false)
+      if (
+        containerRef.current && !containerRef.current.contains(event.target as Node) &&
+        panelRef.current && !panelRef.current.contains(event.target as Node)
+      ) setOpen(false)
     }
     document.addEventListener("mousedown", handleClick)
     return () => document.removeEventListener("mousedown", handleClick)
   }, [open])
 
+  const panelRef = useRef<HTMLDivElement>(null)
+
+  const openPanel = () => {
+    const rect = triggerRef.current?.getBoundingClientRect()
+    if (rect) {
+      const width = 260
+      const left = align === "end" ? Math.min(rect.right - width, window.innerWidth - width - 8) : Math.min(rect.left, window.innerWidth - width - 8)
+      setPanelPos({ top: rect.bottom + 6, left: Math.max(8, left), width })
+    }
+    setOpen((value) => !value)
+  }
+
   const visible = matters.filter((matter) => matter.name.toLowerCase().includes(search.toLowerCase()))
 
   return (
     <div className="matter-switcher" ref={containerRef}>
-      <button className="matter-switcher-trigger" onClick={() => setOpen((value) => !value)} aria-label="Switch matter" aria-expanded={open}>
+      <button className="matter-switcher-trigger" ref={triggerRef} onClick={openPanel} aria-label="Switch matter" aria-expanded={open}>
         {trigger}
       </button>
-      {open && (
-        <div className={`matter-menu matter-switcher-panel align-${align}`}>
+      {open && createPortal(
+        <div className="matter-menu matter-switcher-panel" ref={panelRef} style={{ position: "fixed", top: panelPos.top, left: panelPos.left, width: panelPos.width }}>
           <label className="matter-search">
             <Search size={15} />
             <input autoFocus value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search matters" />
@@ -130,7 +137,8 @@ export function MatterSwitcher({
             ))}
             {!visible.length && <p className="matter-empty">No matters match that search.</p>}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )
@@ -185,7 +193,7 @@ function AskContext({
   return (
     <div className="context-block ask-context">
       <button className="new-chat" onClick={onNew} title={mode === "draft" ? "New draft" : "New chat"}>
-        <MessageCircleMore size={17} /><span>{mode === "draft" ? "New draft" : "New chat"}</span><kbd>&#8984; K</kbd>
+        <SquarePen size={17} /><span>{mode === "draft" ? "New draft" : "New chat"}</span><kbd>&#8984; K</kbd>
       </button>
       <div className="context-block-title"><span>{mode === "draft" ? "Recent Drafts" : "Chat History"}</span></div>
       <div className="context-list">
@@ -220,20 +228,7 @@ function MatterContext({
   onMatterPageChange: (page: MatterPageKey) => void
   onSelectMatter: (id: string) => void
 }) {
-  const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>(loadGroupState)
-
-  useEffect(() => {
-    const activeGroupId = findMatterNavGroupId(matterPage)
-    setExpandedGroups((current) => (current[activeGroupId] ? current : { ...current, [activeGroupId]: true }))
-  }, [matterPage])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(GROUP_STATE_KEY, JSON.stringify(expandedGroups))
-    } catch {
-      // storage unavailable — preference just won't persist
-    }
-  }, [expandedGroups])
+  const items = matterNavGroups.flatMap((group) => group.items)
 
   return (
     <div className="context-block matter-context">
@@ -250,46 +245,28 @@ function MatterContext({
         </div>
       </div>
       <nav className="matter-nav" aria-label="Matter navigation">
-        {matterNavGroups.map((group) => (
-          <details
-            key={group.id}
-            className="nav-group"
-            open={expandedGroups[group.id] ?? false}
-            onToggle={(event) => {
-              const isOpen = event.currentTarget.open
-              setExpandedGroups((current) => ({ ...current, [group.id]: isOpen }))
-            }}
-          >
-            <summary className="nav-group-summary">
-              <ChevronRight className="nav-group-chevron" size={13} />
-              <span>{group.label}</span>
-            </summary>
-            <div className="nav-group-items">
-              {group.items.map((item) => {
-                const Icon = item.icon
-                const count = item.counterKey ? matter.attention[item.counterKey] : 0
-                const active = matterPage === item.key
-                return (
-                  <button
-                    key={item.key}
-                    className={`nav-item matter-nav-item ${active ? "active" : ""}`}
-                    onClick={() => onMatterPageChange(item.key)}
-                  >
-                    <Icon size={16} />
-                    <span>{item.label}</span>
-                    {!!count && <i className="nav-counter">{count}</i>}
-                  </button>
-                )
-              })}
-            </div>
-          </details>
-        ))}
+        {items.map((item) => {
+          const Icon = item.icon
+          const count = item.counterKey ? matter.attention[item.counterKey] : 0
+          const active = matterPage === item.key
+          return (
+            <button
+              key={item.key}
+              className={`nav-item matter-nav-item ${active ? "active" : ""}`}
+              onClick={() => onMatterPageChange(item.key)}
+            >
+              <Icon size={16} />
+              <span>{item.label}</span>
+              {!!count && <i className="nav-counter">{count}</i>}
+            </button>
+          )
+        })}
       </nav>
     </div>
   )
 }
 
-function PlaybookGroup({ title, items, attention }: { title: string; items: Playbook[]; attention?: boolean }) {
+function PlaybookGroup({ title, items, attention }: { title: string; items: SidebarPlaybook[]; attention?: boolean }) {
   if (!items.length) return null
   return (
     <div className="context-subblock">
@@ -312,10 +289,10 @@ function PlaybookGroup({ title, items, attention }: { title: string; items: Play
 function PlaybooksContext() {
   return (
     <div className="context-block playbooks-context">
-      <PlaybookGroup title="Recent Playbooks" items={getRecentPlaybooks(4)} />
-      <PlaybookGroup title="Personal Playbooks" items={getPersonalPlaybooks()} />
-      <PlaybookGroup title="Chamber Playbooks" items={getChamberPlaybooks()} />
-      <PlaybookGroup title="Playbooks Needing Attention" items={getAttentionPlaybooks()} attention />
+      <PlaybookGroup title="Recent Playbooks" items={getRecentPlaybooksForSidebar(4)} />
+      <PlaybookGroup title="Personal Playbooks" items={getPersonalPlaybooksForSidebar()} />
+      <PlaybookGroup title="Chamber Playbooks" items={getChamberPlaybooksForSidebar()} />
+      <PlaybookGroup title="Playbooks Needing Attention" items={getAttentionPlaybooksForSidebar()} attention />
     </div>
   )
 }
@@ -393,20 +370,19 @@ export function AppSidebar({
 
       <div className="sidebar-actions">
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button variant="outline" size="icon-sm" aria-label="Create or upload" className="quick-create" />}>
-            <Plus size={19} />
+          <DropdownMenuTrigger render={<button className="sidebar-profile" aria-label="Account menu" />}>
+            <div className="avatar">PJ</div>
+            <div className="profile-copy"><strong>Prabhjot Jaswal</strong><span>Advocate</span></div>
+            <ChevronDown className="profile-chevron" size={14} />
           </DropdownMenuTrigger>
-          <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-52">
-            <DropdownMenuItem><FileText /> Upload document</DropdownMenuItem>
-            <DropdownMenuItem><FolderKanban /> Create new matter</DropdownMenuItem>
-            <DropdownMenuItem><SquarePen /> Create new note</DropdownMenuItem>
-            <DropdownMenuItem><Upload /> Upload to workspace</DropdownMenuItem>
+          <DropdownMenuContent side="top" align="start" sideOffset={8} className="w-56">
+            <DropdownMenuItem><User /> Profile</DropdownMenuItem>
+            <DropdownMenuItem><Settings /> Settings</DropdownMenuItem>
+            <DropdownMenuItem><Gauge /> Usage</DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem><LogOut /> Log out</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="sidebar-profile">
-          <div className="avatar">PJ</div>
-          <div className="profile-copy"><strong>Prabhjot Jaswal</strong><span>Advocate</span></div>
-        </div>
       </div>
     </aside>
   )

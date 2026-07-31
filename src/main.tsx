@@ -57,11 +57,12 @@ import {
   MatterOverviewPage,
   MatterPageHeader,
   matterPageTitle,
-  PlaybooksPage,
 } from "./matter-pages"
+import { PlaybooksPage } from "./playbooks"
 import { getMatter, matters as workspaceMatters, type MatterPageKey } from "@/lib/workspace-data"
 import "./style.css"
 import "./sidebar.css"
+import "./playbooks.css"
 import "./matter-pages.css"
 import "./hearing-preparation.css"
 
@@ -765,6 +766,7 @@ function App() {
   const [globalPage, setGlobalPage] = useState<GlobalPage>("home")
   const [selectedMatterId, setSelectedMatterId] = useState<string | null>(null)
   const [matterPageByMatter, setMatterPageByMatter] = useState<Record<string, MatterPageKey>>({})
+  const [mattersListForced, setMattersListForced] = useState(false)
   const [selectedHistory, setSelectedHistory] = useState<string>("")
   const [session, setSession] = useState(0)
   const [searchQuery, setSearchQuery] = useState("")
@@ -782,6 +784,7 @@ function App() {
   const selectMatter = (id: string) => {
     setSelectedMatterId(id)
     setGlobalPage("matters")
+    setMattersListForced(false)
     setMatterPageByMatter((current) => ({ ...current, [id]: "overview" }))
   }
 
@@ -822,7 +825,7 @@ function App() {
     if (globalPage === "playbooks") {
       return <PlaybooksPage />
     }
-    if (!currentMatter) {
+    if (!currentMatter || mattersListForced) {
       return <MattersListPage onSelectMatter={selectMatter} />
     }
     switch (matterPage) {
@@ -853,7 +856,7 @@ function App() {
         collapsed={sidebarCollapsed}
         onToggleCollapsed={() => setSidebarCollapsed((value) => !value)}
         globalPage={globalPage}
-        onGlobalPageChange={setGlobalPage}
+        onGlobalPageChange={(page) => { setGlobalPage(page); setMattersListForced(page === "matters") }}
         selectedMatterId={selectedMatterId}
         onSelectMatter={selectMatter}
         matterPage={matterPage}
