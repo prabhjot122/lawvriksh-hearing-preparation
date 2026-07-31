@@ -1,4 +1,4 @@
-import { StrictMode, useMemo, useRef, useState } from "react"
+import { StrictMode, useCallback, useMemo, useRef, useState } from "react"
 import type { RefObject } from "react"
 import { createRoot } from "react-dom/client"
 import { useChat } from "@ai-sdk/react"
@@ -8,10 +8,8 @@ import ReactMarkdown from "react-markdown"
 import { Background, ReactFlow, useReactFlow } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
 import {
-  Archive,
   AlertTriangle,
   BookOpen,
-  CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -21,20 +19,14 @@ import {
   FileSpreadsheet,
   FolderKanban,
   FolderOpen,
-  Home,
   Languages,
   Link2,
-  MessageCircleMore,
   Mic,
-  MoreHorizontal,
   Network,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   RotateCcw,
   Search,
   SendHorizontal,
-  SquarePen,
   Upload,
   X,
   ZoomIn,
@@ -42,7 +34,6 @@ import {
   Maximize2,
 } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -53,9 +44,25 @@ import {
 import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb"
 import { HearingPreparationPage, type HearingPreparationPhase } from "./hearing-preparation"
+import { AppSidebar, type AskHistoryItem, type AskMode, type GlobalPage } from "./sidebar"
+import {
+  HomePage,
+  MattersListPage,
+  MatterDocsMatrixPage,
+  MatterDocumentsPage,
+  MatterDraftsPage,
+  MatterFactsReviewPage,
+  MatterNotesPage,
+  MatterOverviewPage,
+  MatterPageHeader,
+  matterPageTitle,
+  PlaybooksPage,
+} from "./matter-pages"
+import { getMatter, matters as workspaceMatters, type MatterPageKey } from "@/lib/workspace-data"
 import "./style.css"
+import "./sidebar.css"
+import "./matter-pages.css"
 import "./hearing-preparation.css"
 
 type Mode = "chat" | "draft"
@@ -257,15 +264,6 @@ The documents refer to concerns of *all segments of the community* and a *religi
 1. Confirm the authoritative cause title and party array from the court record.
 2. Verify the hearing and judgment dates against the signed order or certified copy.
 3. Link each proposition below to the source document before relying on it.`
-
-const navItems = [
-  { label: "Homepage", icon: Home },
-  { label: "Matter Management", icon: FolderKanban },
-  { label: "Personal Database", icon: Archive },
-  { label: "Note Taker", icon: SquarePen },
-  { label: "Review Queue", icon: BookOpen },
-  { label: "Hearing preparation", icon: CalendarDays },
-]
 
 const history: HistoryItem[] = [
   {
@@ -487,25 +485,25 @@ function Composer({
   setInput,
   submit,
   busy,
+  defaultMatter,
 }: {
   mode: Mode
   input: string
   setInput: (value: string) => void
   submit: () => void
   busy: boolean
+  defaultMatter?: string
 }) {
   const [template, setTemplate] = useState("Choose template")
   const [language, setLanguage] = useState("English")
-  const [matter, setMatter] = useState(mode === "draft" ? "" : "All Matters")
+  const [matter, setMatter] = useState(defaultMatter ?? (mode === "draft" ? "" : "All Matters"))
   const [templateDialogOpen, setTemplateDialogOpen] = useState(false)
   const [contextDialogOpen, setContextDialogOpen] = useState(false)
   const [matterSearch, setMatterSearch] = useState("")
   const [fileSearch, setFileSearch] = useState("")
   const matters = [
     { name: "All Matters", meta: "Every matter in your workspace", icon: FolderKanban },
-    { name: "Sharma v. Union of India", meta: "Supreme Court Â· Civil", icon: BookOpen },
-    { name: "Mehta Industries - Contract Review", meta: "Commercial Â· Contract", icon: FileText },
-    { name: "Kaur Estate Matter", meta: "District Court Â· Property", icon: Archive },
+    ...workspaceMatters.map((item) => ({ name: item.name, meta: `${item.court} · ${item.practiceArea}`, icon: FolderKanban })),
   ]
   const templates = ["Legal notice reply", "Client update", "Contract addendum", "Hearing note", "Anticipatory bail application"]
   const workspaceFiles = [
@@ -674,9 +672,11 @@ function DraftViewer({ onOpen }: { onOpen: () => void }) {
 function ChatSurface({
   mode,
   initialMessages,
+  defaultMatter,
 }: {
   mode: Mode
   initialMessages: UIMessage[]
+  defaultMatter?: string
 }) {
   const chatFixture = useMemo(() => buildTransport(mode, initialMessages), [mode, initialMessages])
   const { messages, sendMessage, status } = useChat({
@@ -724,7 +724,7 @@ function ChatSurface({
         )}
         {!!messages.length && <MessageThread mode={mode} messages={messages} status={status} onOpenDocument={() => setDocumentOpen(true)} activeSourceMessageId={activeSourceMessageId} onSelectSources={(messageId) => { setSelectedSourceMessageId(messageId); setSourceDetailOpen(false) }} />}
         <div className="prompt-area">
-          <Composer mode={mode} input={input} setInput={setInput} submit={submit} busy={busy} />
+          <Composer mode={mode} input={input} setInput={setInput} submit={submit} busy={busy} defaultMatter={defaultMatter} />
           {!messages.length && <div className="quick-actions">
             {suggestions.map((suggestion) => <button key={suggestion} onClick={() => setInput(suggestion)}>{suggestion}</button>)}
           </div>}
@@ -761,16 +761,38 @@ function ChatSurface({
 
 function App() {
   const [mode, setMode] = useState<Mode>("chat")
-  const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [active, setActive] = useState("Homepage")
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [globalPage, setGlobalPage] = useState<GlobalPage>("home")
+  const [selectedMatterId, setSelectedMatterId] = useState<string | null>(null)
+  const [matterPageByMatter, setMatterPageByMatter] = useState<Record<string, MatterPageKey>>({})
   const [selectedHistory, setSelectedHistory] = useState<string>("")
   const [session, setSession] = useState(0)
   const [searchQuery, setSearchQuery] = useState("")
   const [hearingPhase, setHearingPhase] = useState<HearingPreparationPhase>("timeline")
   const [hearingResetToken, setHearingResetToken] = useState(0)
-  const hearingPreparationOpen = active === "Hearing preparation"
 
-  const visibleHistory = history.filter((item) => item.mode === mode && (`${item.title} ${item.prompt}`.toLowerCase().includes(searchQuery.toLowerCase())))
+  const currentMatter = getMatter(selectedMatterId)
+  const matterPage: MatterPageKey = (selectedMatterId && matterPageByMatter[selectedMatterId]) || "overview"
+
+  const handleHearingPhaseChange = useCallback((phase: HearingPreparationPhase) => {
+    setHearingPhase(phase)
+    if (phase === "brief") setSidebarCollapsed(true)
+  }, [])
+
+  const selectMatter = (id: string) => {
+    setSelectedMatterId(id)
+    setGlobalPage("matters")
+    setMatterPageByMatter((current) => ({ ...current, [id]: "overview" }))
+  }
+
+  const changeMatterPage = (page: MatterPageKey) => {
+    if (!selectedMatterId) return
+    setMatterPageByMatter((current) => ({ ...current, [selectedMatterId]: page }))
+  }
+
+  const searchedHistory: AskHistoryItem[] = history.filter((item) =>
+    `${item.title} ${item.prompt}`.toLowerCase().includes(searchQuery.toLowerCase()),
+  )
   const selectedItem = history.find((item) => item.id === selectedHistory)
   const initialMessages = useMemo(() => fixtureMessages(selectedItem), [selectedItem])
 
@@ -786,68 +808,79 @@ function App() {
     setSession((value) => value + 1)
   }
 
+  const hearingPhaseLabel = matterPage === "hearing-prep" && hearingPhase !== "timeline"
+    ? (hearingPhase === "scenario" ? "Prepare hearing" : "Hearing brief")
+    : undefined
+
+  const renderMain = () => {
+    if (globalPage === "home") {
+      return <HomePage onSelectMatter={selectMatter} onGoToAsk={() => setGlobalPage("ask")} onGoToMatters={() => setGlobalPage("matters")} />
+    }
+    if (globalPage === "ask") {
+      return <ChatSurface key={`${mode}-${selectedHistory}-${session}-${selectedMatterId ?? "none"}`} mode={mode} initialMessages={initialMessages} defaultMatter={currentMatter?.name} />
+    }
+    if (globalPage === "playbooks") {
+      return <PlaybooksPage />
+    }
+    if (!currentMatter) {
+      return <MattersListPage onSelectMatter={selectMatter} />
+    }
+    switch (matterPage) {
+      case "documents": return <MatterDocumentsPage matter={currentMatter} />
+      case "facts-review": return <MatterFactsReviewPage matter={currentMatter} />
+      case "drafts": return <MatterDraftsPage matter={currentMatter} />
+      case "notes": return <MatterNotesPage matter={currentMatter} />
+      case "docs-matrix": return <MatterDocsMatrixPage matter={currentMatter} />
+      case "hearing-prep": return (
+        <div className="hearing-host">
+          <HearingPreparationPage
+            onPhaseChange={handleHearingPhaseChange}
+            resetToken={hearingResetToken}
+            matterTitle={currentMatter.name}
+            caseNumber={currentMatter.caseNumber}
+          />
+        </div>
+      )
+      default: return <MatterOverviewPage matter={currentMatter} onNavigate={changeMatterPage} />
+    }
+  }
+
+  const isChatOrHearing = globalPage === "ask" || (globalPage === "matters" && matterPage === "hearing-prep" && !!currentMatter)
+
   return (
-    <div className={`app-shell ${sidebarOpen ? "" : "sidebar-collapsed"}`}>
-      <aside className="sidebar">
-        <div className="brand-row">
-          <img className="brand-mark" src="/lawvriksh-logo.png" alt="LawVriksh" />
-          <span className="brand-name">LawVriksh</span>
-          <button className="sidebar-toggle" onClick={() => setSidebarOpen((value) => !value)} aria-label={sidebarOpen ? "Collapse sidebar" : "Expand sidebar"}>
-            {sidebarOpen ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
-          </button>
-        </div>
-
-        <nav aria-label="Main navigation">
-          <p className="nav-label">WORKSPACE</p>
-          {navItems.map(({ label, icon: Icon }) => (
-            <button key={label} title={label} className={`nav-item ${active === label ? "active" : ""}`} onClick={() => setActive(label)}>
-              <Icon size={18} /><span>{label}</span>
-            </button>
-          ))}
-        </nav>
-
-        <div className="sidebar-history">
-          <div className="recent-title"><span>{mode === "draft" ? "DRAFT HISTORY" : "CHAT HISTORY"}</span><MoreHorizontal size={15} /></div>
-          {visibleHistory.map((item) => (
-            <button key={item.id} title={item.title} className={`history-item ${selectedHistory === item.id ? "selected" : ""}`} onClick={() => setSelectedHistory(item.id)}>
-              <MessageCircleMore size={16} />
-              <span className="history-title">{item.title}</span>
-              {mode === "draft" && item.status && (
-                <Badge className={item.status === "Linked" ? "status-linked" : "status-unlinked"}>{item.status}</Badge>
-              )}
-            </button>
-          ))}
-        </div>
-
-        <div className="sidebar-actions">
-          <button className="new-chat" onClick={newConversation} title="New conversation">
-            <MessageCircleMore size={17} /><span>{mode === "draft" ? "New draft" : "New chat"}</span><kbd>âŒ˜ K</kbd>
-          </button>
-          <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" size="icon-sm" aria-label="Create or upload" />}>
-              <Plus size={19} />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="end" sideOffset={8} className="w-52">
-              <DropdownMenuItem><FileText /> Upload document</DropdownMenuItem>
-              <DropdownMenuItem><FolderKanban /> Create new matter</DropdownMenuItem>
-              <DropdownMenuItem><SquarePen /> Create new note</DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </aside>
+    <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+      <AppSidebar
+        collapsed={sidebarCollapsed}
+        onToggleCollapsed={() => setSidebarCollapsed((value) => !value)}
+        globalPage={globalPage}
+        onGlobalPageChange={setGlobalPage}
+        selectedMatterId={selectedMatterId}
+        onSelectMatter={selectMatter}
+        matterPage={matterPage}
+        onMatterPageChange={changeMatterPage}
+        askMode={mode as AskMode}
+        askHistory={searchedHistory}
+        selectedHistoryId={selectedHistory}
+        onSelectHistory={setSelectedHistory}
+        onNewConversation={newConversation}
+      />
 
       <main className="main-content">
         <header className="topbar">
-          <div className="page-title">{hearingPreparationOpen ? (
-            <Breadcrumb>
-              <BreadcrumbList>
-                <BreadcrumbItem><BreadcrumbLink onClick={() => { setHearingPhase("timeline"); setActive("Homepage") }}>Workspace</BreadcrumbLink></BreadcrumbItem>
-                <BreadcrumbSeparator />
-                {hearingPhase === "timeline" ? <BreadcrumbItem><BreadcrumbPage>Hearing preparation</BreadcrumbPage></BreadcrumbItem> : <><BreadcrumbItem><BreadcrumbLink onClick={() => setHearingResetToken((value) => value + 1)}>Hearing preparation</BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{hearingPhase === "scenario" ? "Prepare hearing" : "Hearing brief"}</BreadcrumbPage></BreadcrumbItem></>}
-              </BreadcrumbList>
-            </Breadcrumb>
-          ) : selectedItem?.title ?? (mode === "draft" ? "New Draft" : "New Chat")}</div>
-          {!hearingPreparationOpen && <Tabs value={mode} onValueChange={changeMode} className="mode-tabs">
+          <div className="page-title">
+            {globalPage === "matters" && currentMatter ? (
+              <MatterPageHeader
+                matter={currentMatter}
+                pageLabel={matterPageTitle(matterPage)}
+                phase={hearingPhaseLabel}
+                onPhaseReset={() => setHearingResetToken((value) => value + 1)}
+                onSelectMatter={selectMatter}
+              />
+            ) : globalPage === "ask" ? (
+              selectedItem?.title ?? (mode === "draft" ? "New Draft" : "New Chat")
+            ) : globalPage === "home" ? "Home" : globalPage === "matters" ? "Matters" : "Playbooks"}
+          </div>
+          {globalPage === "ask" && <Tabs value={mode} onValueChange={changeMode} className="mode-tabs">
               <TabsList>
                 <TabsTrigger value="chat">Chat</TabsTrigger>
                 <TabsTrigger value="draft">Draft</TabsTrigger>
@@ -857,12 +890,12 @@ function App() {
             <label className="universal-search">
               <Search size={16} />
               <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search anything..." aria-label="Universal search" />
-              <kbd>âŒ˜ K</kbd>
+              <kbd>&#8984; K</kbd>
             </label>
             <div className="avatar small">PJ</div>
           </div>
         </header>
-        {hearingPreparationOpen ? <div className="hearing-host"><HearingPreparationPage onPhaseChange={setHearingPhase} resetToken={hearingResetToken} /></div> : <ChatSurface key={`${mode}-${selectedHistory}-${session}`} mode={mode} initialMessages={initialMessages} />}
+        {isChatOrHearing ? renderMain() : <div className="page-host">{renderMain()}</div>}
       </main>
     </div>
   )

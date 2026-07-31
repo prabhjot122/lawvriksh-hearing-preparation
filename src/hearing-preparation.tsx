@@ -7,25 +7,28 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
+  Clock3,
   FileCheck2,
   FileQuestion,
   FileText,
+  History,
+  Info,
+  ListTree,
   MessageSquareText,
   Mic,
-  PanelLeftClose,
-  PanelLeftOpen,
+  MoreHorizontal,
   PanelRightClose,
   PanelRightOpen,
   Plus,
   Quote,
-  Settings2,
   ShieldAlert,
   Sparkles,
+  Search,
   Upload,
   X,
 } from "lucide-react"
 
-type Scenario = "A" | "B" | "C" | "D"
+type Scenario = "A" | "B" | "D"
 export type HearingPreparationPhase = "timeline" | "scenario" | "brief"
 
 type Hearing = {
@@ -97,6 +100,19 @@ const hearings: Hearing[] = [
   },
 ]
 
+const briefContents = [
+  ["hearing-header", "Basic info"],
+  ["preparation-verdict", "Preparation verdict"],
+  ["why-listed", "Why the matter is listed"],
+  ["case-snapshot", "Case snapshot"],
+  ["previous-order", "Previous order"],
+  ["preparation-checklist", "Preparation checklist"],
+  ["exact-request", "Today’s exact request"],
+  ["main-argument", "Main argument"],
+  ["weak-points", "Weak points"],
+  ["likely-questions", "Likely questions"],
+] as const
+
 const hearingRanks: Record<string, number> = { "12 AUG": 0, "18 JUL": 1, "02 JUL": 2, "27 JUN": 3, "08 JUN": 4, "29 MAY": 5 }
 const chronologicalHearings = [...hearings].sort((a, b) => hearingRanks[a.date] - hearingRanks[b.date])
 
@@ -149,7 +165,7 @@ const documentGroups = [
   {
     title: "Missing",
     tone: "missing",
-    files: [["Original termination notice", "Mandatory in court"]],
+    files: [["Original agreement", "Mandatory in court"]],
   },
 ]
 
@@ -174,43 +190,51 @@ function IconButton({
 function TimelineElement({ hearing, onStart }: { hearing: Hearing; onStart: () => void }) {
   return (
     <VerticalTimelineElement className={`hearing-timeline-element ${hearing.next ? "is-next" : ""}`} contentArrowStyle={{ display: "none" }} iconStyle={{ background: hearing.next ? "var(--primary)" : "var(--card)", color: "transparent", boxShadow: "none" }} icon={<span aria-hidden="true" />}>
-      <article className="hearing-card">
-      <div className="hearing-date">
-        <strong>{hearing.date}</strong>
-        <span>{hearing.day}</span>
-      </div>
-      <div className="hearing-body">
-        <div className="hearing-card-topline">
-          <span className={`hearing-kind ${hearing.next ? "next" : ""}`}>{hearing.next ? "Next hearing" : "Previous hearing"}</span>
-          <span className="court-label">{hearing.court}</span>
+      <article className="hearing-card" data-chronology-key={`hearing-${hearing.date}`}>
+        <div className="hearing-date">
+          <strong>{hearing.date}</strong>
+          <span>{hearing.day}</span>
         </div>
-        <h2>{hearing.stage}</h2>
-        <p>{hearing.purpose}</p>
-        <div className="hearing-facts">
-          <div><span>{hearing.next ? "Prep status" : "Outcome"}</span><strong>{hearing.outcome}</strong></div>
-          <div><span>Order status</span><strong>{hearing.order}</strong></div>
-        </div>
-        {hearing.next && (
-          <div className="next-actions">
-            <button className="primary-button" type="button" onClick={onStart}>
-              Start preparation <ArrowRight size={16} />
-            </button>
-            <span><AlertCircle size={14} /> Previous order needs attention</span>
+        <div className="hearing-body">
+          <div className="hearing-card-topline">
+            <span className={`hearing-kind ${hearing.next ? "next" : ""}`}>{hearing.next ? "Next hearing" : "Previous hearing"}</span>
+            <span className="court-label">{hearing.court}</span>
           </div>
-        )}
-      </div>
+          <h2>{hearing.stage}</h2>
+          <p>{hearing.purpose}</p>
+          <div className="hearing-facts">
+            <div><span>{hearing.next ? "Prep status" : "Outcome"}</span><strong>{hearing.outcome}</strong></div>
+            <div><span>Order status</span><strong>{hearing.order}</strong></div>
+          </div>
+          {hearing.next && (
+            <div className="next-actions">
+              <button className="primary-button" type="button" onClick={onStart}>
+                Start preparation <ArrowRight size={16} />
+              </button>
+              <span><AlertCircle size={14} /> Previous order needs attention</span>
+            </div>
+          )}
+        </div>
       </article>
     </VerticalTimelineElement>
   )
 }
 
-function HearingTimeline({ onStart }: { onStart: () => void }) {
+function HearingTimeline({
+  working,
+  onStart,
+  caseNumber,
+}: {
+  working: boolean
+  onStart: () => void
+  caseNumber: string
+}) {
   return (
-    <main className="timeline-page">
+    <main className={`timeline-page ${working ? "timeline-split" : "timeline-expanded"}`}>
       <div className="timeline-heading">
         <div>
-          <span className="eyebrow">ARB.P. 428/2026</span>
-          <h1>Hearing chronology</h1>
+          <span className="eyebrow">{caseNumber}</span>
+          <h1>Hearing preparation</h1>
           <p>Prepare the next appearance with every prior direction in view.</p>
         </div>
         <div className="timeline-count"><strong>06</strong><span>hearings on record</span></div>
@@ -222,44 +246,23 @@ function HearingTimeline({ onStart }: { onStart: () => void }) {
   )
 }
 
-function CompactTimeline({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  return (
-    <aside className={`compact-timeline ${collapsed ? "collapsed" : ""}`} aria-label="Hearing chronology">
-      <div className="compact-head">
-        {!collapsed && <div className="compact-title"><span>Chronology</span><strong>6 hearings</strong></div>}
-        <IconButton label={collapsed ? "Expand timeline" : "Collapse timeline"} onClick={onToggle}>
-          {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
-        </IconButton>
-      </div>
-      <div className="compact-list">
-        <VerticalTimeline className="compact-vertical-timeline" layout="1-column-left" lineColor="#d5d4ce">
-          {chronologicalHearings.map((hearing, index) => (
-            <VerticalTimelineElement className={`compact-timeline-element ${index === 0 ? "active" : ""}`} contentArrowStyle={{ display: "none" }} iconStyle={{ background: index === 0 ? "var(--primary)" : "var(--card)", color: "transparent", boxShadow: "none" }} icon={<span aria-hidden="true" />} key={hearing.date}>
-              {!collapsed && <button className="compact-hearing" type="button"><time>{hearing.date.replace(" ", " · ")}</time><strong>{hearing.stage}</strong><small>{hearing.purpose}</small></button>}
-            </VerticalTimelineElement>
-          ))}
-        </VerticalTimeline>
-      </div>
-      {!collapsed && <button className="view-full-timeline" type="button">View full chronology <ArrowRight size={13} /></button>}
-    </aside>
-  )
-}
-
 function ScenarioPanel({
   scenario,
   onReview,
+  onChooseOrder,
 }: {
   scenario: Scenario
   onReview: () => void
+  onChooseOrder: () => void
 }) {
   const [manualMode, setManualMode] = useState(false)
   const [manualText, setManualText] = useState("")
-  const [selectedCandidate, setSelectedCandidate] = useState<number | null>(null)
+  const [previewOpen, setPreviewOpen] = useState(false)
 
   useEffect(() => {
     setManualMode(false)
     setManualText("")
-    setSelectedCandidate(null)
+    setPreviewOpen(false)
   }, [scenario])
 
   if (scenario === "A") {
@@ -300,69 +303,11 @@ function ScenarioPanel({
           </div>
           <div className="scenario-actions">
             <button className="primary-button" type="button" onClick={onReview}>Use this order</button>
-            <button className="secondary-button" type="button">Choose another uploaded order</button>
+            <button className="secondary-button preview-order-button" type="button" onClick={() => setPreviewOpen((value) => !value)}><Info size={14} /> Preview</button>
+            <button className="secondary-button" type="button" onClick={onChooseOrder}>Choose another order</button>
             <button className="text-button" type="button">Enter outcome manually</button>
           </div>
-        </div>
-      </section>
-    )
-  }
-
-  if (scenario === "C") {
-    const candidates = [
-      {
-        date: "18 Jul 2026",
-        quote: "Interim protection shall continue until the next date…",
-        judge: "Hon’ble Ms Justice R. Malhotra",
-        line: "ARB.P. 428/2026 — Arora v. Meridian Estates",
-        reason: "Exact party names, court, and previous hearing date",
-      },
-      {
-        date: "17 Jul 2026",
-        quote: "Reply be filed within a period of two weeks…",
-        judge: "Judge not available",
-        line: "I.A. 1842/2026 in ARB.P. 428/2026",
-        reason: "Same application number and matching direction",
-      },
-      {
-        date: "18 Jul 2026",
-        quote: "List for arguments on the interim application…",
-        judge: "Hon’ble Mr Justice A. Sethi",
-        line: "Arora Trading Co. v. Meridian Developers",
-        reason: "Similar parties and same listing purpose",
-      },
-    ]
-    return (
-      <section className="scenario-stage candidates-stage">
-        <div className="scenario-copy">
-          <span className="scenario-icon neutral"><FileQuestion size={20} /></span>
-          <div><span className="eyebrow">Selection required</span><h1>Which is the previous order?</h1><p>Three documents could match. Compare only the identifying details before opening one.</p></div>
-        </div>
-        <div className="candidate-grid">
-          {candidates.map((candidate, index) => (
-            <button
-              className={`candidate-card ${selectedCandidate === index ? "selected" : ""}`}
-              type="button"
-              key={`${candidate.date}-${index}`}
-              onClick={() => setSelectedCandidate(index)}
-              onDoubleClick={onReview}
-            >
-              <span className="candidate-select">{selectedCandidate === index ? <Check size={13} /> : index + 1}</span>
-              <time>{candidate.date}</time>
-              <blockquote>{candidate.quote}</blockquote>
-              <dl>
-                <div><dt>Judge</dt><dd>{candidate.judge}</dd></div>
-                <div><dt>First relevant line</dt><dd>{candidate.line}</dd></div>
-                <div><dt>Why it matches</dt><dd>{candidate.reason}</dd></div>
-              </dl>
-            </button>
-          ))}
-        </div>
-        <div className="candidate-footer">
-          <span>{selectedCandidate === null ? "Select one order to continue" : `Order ${selectedCandidate + 1} selected`}</span>
-          <button className="primary-button" type="button" disabled={selectedCandidate === null} onClick={onReview}>
-            Use selected order <ArrowRight size={15} />
-          </button>
+          {previewOpen && <div className="likely-preview" role="region" aria-label="Order preview"><span>Page 1 of 6</span><p>Interim protection shall continue until the next date of hearing. The respondent shall file its reply within two weeks.</p></div>}
         </div>
       </section>
     )
@@ -379,7 +324,7 @@ function ScenarioPanel({
         </div>
         {!manualMode ? (
           <div className="empty-options">
-            <button className="upload-option" type="button">
+            <button className="upload-option" type="button" onClick={onChooseOrder}>
               <span><Upload size={19} /></span>
               <div><strong>Upload previous order</strong><small>Recommended · PDF or DOCX</small></div>
               <ArrowRight size={16} />
@@ -391,9 +336,9 @@ function ScenarioPanel({
             </button>
           </div>
         ) : (
-          <div className="manual-entry">
+          <div className="manual-entry hearing-prompt">
             <div className="manual-entry-head">
-              <div><strong>Describe the previous hearing</strong><span>Include what the court decided and any deadlines.</span></div>
+              <div><strong>Describe the previous hearing</strong><span>Tell us the outcome in your own words. We will structure it for review.</span></div>
               <IconButton label="Close manual entry" onClick={() => setManualMode(false)}><X size={16} /></IconButton>
             </div>
             <textarea
@@ -402,7 +347,7 @@ function ScenarioPanel({
               onChange={(event) => setManualText(event.target.value)}
               placeholder="For example: The court continued interim protection, directed the respondent to file its reply within two weeks, and listed the application for arguments…"
             />
-            <div><button className="dictate-button" type="button"><Mic size={15} /> Dictate</button><button className="primary-button" type="button" disabled={!manualText.trim()} onClick={onReview}>Review details <ArrowRight size={15} /></button></div>
+            <div><button className="primary-button" type="button" disabled={!manualText.trim()} onClick={onReview}>Continue <ArrowRight size={15} /></button><button className="dictate-button" type="button" aria-label="Dictate previous hearing"><Mic size={16} /> <span>Dictate</span></button></div>
           </div>
         )}
       </div>
@@ -415,22 +360,14 @@ function DemoControl({
   scenario,
   onScenario,
   onClose,
-  onOpen,
 }: {
   open: boolean
   scenario: Scenario
   onScenario: (value: Scenario) => void
   onClose: () => void
-  onOpen: () => void
 }) {
-  if (!open) {
-    return (
-      <button className="demo-control-reopen" type="button" onClick={onOpen}>
-        <Settings2 size={16} /><span>Demo modes</span><kbd>Ctrl ⇧ H</kbd>
-      </button>
-    )
-  }
-  const labels: Record<Scenario, string> = { A: "Exact", B: "Likely", C: "Multiple", D: "None" }
+  if (!open) return null
+  const labels: Record<Scenario, string> = { A: "Exact", B: "Likely", D: "None" }
   return (
     <aside className="demo-control" aria-label="Demo control panel">
       <div className="demo-control-head">
@@ -438,7 +375,7 @@ function DemoControl({
         <IconButton label="Hide demo control" onClick={onClose}><X size={15} /></IconButton>
       </div>
       <div className="scenario-switch">
-        {(["A", "B", "C", "D"] as Scenario[]).map((item) => (
+        {(["A", "B", "D"] as Scenario[]).map((item) => (
           <button className={scenario === item ? "active" : ""} type="button" onClick={() => onScenario(item)} key={item}>
             <span>{item}</span><small>{labels[item]}</small>
           </button>
@@ -449,7 +386,7 @@ function DemoControl({
   )
 }
 
-function ReviewDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: () => void }) {
+function ReviewDialog({ onClose, onConfirm, onChooseOrder }: { onClose: () => void; onConfirm: () => void; onChooseOrder: () => void }) {
   return (
     <div className="dialog-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
       <section className="review-dialog" role="dialog" aria-modal="true" aria-labelledby="review-title">
@@ -459,14 +396,13 @@ function ReviewDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: 
         </header>
         <div className="review-scroll">
           <div className="review-group">
-            <div className="review-group-title"><span>01</span><div><strong>Previous hearing</strong><small>What happened on 18 July</small></div></div>
+            <div className="review-group-title"><span>01</span><div><strong>Previous hearing</strong><small>18 July 2026</small></div></div>
             <div className="field-grid">
               <label><span>Hearing date</span><input defaultValue="18 July 2026" /></label>
               <label><span>Source</span><select defaultValue="order"><option value="order">Signed order</option><option>Manual source</option></select></label>
-              <label className="wide"><span>What happened</span><textarea defaultValue="The respondent filed an appearance. The court considered continuation of interim protection and time for the reply." /></label>
-              <label className="wide"><span>What the court decided</span><textarea defaultValue="The respondent was directed to file a reply within two weeks. Interim protection was continued until the next hearing." /></label>
+              <label className="wide"><span>Outcome</span><textarea defaultValue="Interim protection was continued until the next hearing. The respondent was directed to file a reply within two weeks." /></label>
             </div>
-            <details>
+            {false && <details>
               <summary><ChevronRight size={14} /> Court directions and deadlines <span>5 details</span></summary>
               <div className="details-grid">
                 <label><span>Our side</span><input defaultValue="Review reply and prepare arguments" /></label>
@@ -475,22 +411,41 @@ function ReviewDialog({ onClose, onConfirm }: { onClose: () => void; onConfirm: 
                 <label><span>Deadline</span><input defaultValue="1 August 2026" /></label>
                 <label><span>Interim-relief status</span><input defaultValue="Continued until next hearing" /></label>
               </div>
-            </details>
+            </details>}
           </div>
           <div className="review-group next-review-group">
-            <div className="review-group-title"><span>02</span><div><strong>Upcoming hearing</strong><small>Inferred from the verified outcome</small></div></div>
+            <div className="review-group-title"><span>02</span><div><strong>Upcoming hearing</strong><small>Prepared from the order</small></div></div>
             <div className="field-grid">
               <label><span>Next date</span><input defaultValue="12 August 2026" /></label>
-              <label><span>Inferred hearing stage</span><input defaultValue="Interim application" /></label>
-              <label className="wide"><span>Inferred exact purpose</span><input defaultValue="Arguments on continuation of interim protection" /></label>
-              <div className="inference-note wide"><Sparkles size={15} /><div><strong>Why this was inferred</strong><p>The order continues protection and expressly lists the pending interim application for arguments.</p></div></div>
+              <label><span>Hearing stage</span><input defaultValue="Interim application" /></label>
+              <label className="wide"><span>Purpose</span><input defaultValue="Arguments on continuation of interim protection" /></label>
             </div>
           </div>
         </div>
         <footer>
-          <div className="secondary-actions"><button type="button">Edit details</button><button type="button">Replace order</button><button type="button">Choose another document</button></div>
+          <button className="secondary-button choose-order-button" type="button" onClick={onChooseOrder}>Choose Another Order</button>
           <button className="primary-button confirm-button" type="button" onClick={onConfirm}><Check size={16} /> Confirm and prepare hearing</button>
         </footer>
+      </section>
+    </div>
+  )
+}
+
+function OrderPickerDialog({ onClose }: { onClose: () => void }) {
+  const [search, setSearch] = useState("")
+  const recentOrders = [
+    "Order_18-07-2026_signed.pdf",
+    "Interim_order_02-07-2026.pdf",
+    "Court_directions_27-06-2026.docx",
+  ].filter((name) => name.toLowerCase().includes(search.toLowerCase()))
+
+  return (
+    <div className="dialog-backdrop order-picker-backdrop" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <section className="order-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="order-picker-title">
+        <header><div><span className="eyebrow">Previous order</span><h2 id="order-picker-title">Choose an order</h2></div><IconButton label="Close order picker" onClick={onClose}><X size={18} /></IconButton></header>
+        <button className="order-dropzone" type="button"><Upload size={21} /><strong>Drop an order here</strong><span>or browse PDF, DOCX, or image files</span></button>
+        <label className="order-search"><span>Search the documents</span><div><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search by file name or date" /></div></label>
+        <div className="recent-orders"><span>Recent documents</span>{recentOrders.map((name, index) => <button key={name} type="button" onClick={onClose}><FileText size={17} /><div><strong>{name}</strong><small>{index === 0 ? "6 pages · 18 Jul 2026" : index === 1 ? "4 pages · 02 Jul 2026" : "2 pages · 27 Jun 2026"}</small></div><ChevronRight size={16} /></button>)}</div>
       </section>
     </div>
   )
@@ -558,19 +513,85 @@ function BriefSection({
   )
 }
 
-function BriefEditor() {
+function BriefEditor({
+  onOpenDocuments,
+  onToggleReview,
+  onViewPreviousBrief,
+  hasPreviousBrief,
+  reviewOpen,
+  matterTitle,
+  caseNumber,
+}: {
+  onOpenDocuments: () => void
+  onToggleReview: () => void
+  onViewPreviousBrief: () => void
+  hasPreviousBrief: boolean
+  reviewOpen: boolean
+  matterTitle: string
+  caseNumber: string
+}) {
   const scrollRef = useRef<HTMLDivElement>(null)
+  const [activeSection, setActiveSection] = useState("hearing-header")
+
+  useEffect(() => {
+    const root = scrollRef.current
+    if (!root) return
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((entry) => entry.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
+        if (visible[0]?.target.id) setActiveSection(visible[0].target.id)
+      },
+      { root, rootMargin: "-12% 0px -72% 0px", threshold: 0 },
+    )
+
+    briefContents.forEach(([id]) => {
+      const section = document.getElementById(id)
+      if (section) observer.observe(section)
+    })
+
+    return () => observer.disconnect()
+  }, [])
+
+  const goToSection = (id: string) => {
+    setActiveSection(id)
+    document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
+  }
 
   return (
     <div className="editor-frame">
+      <nav className="contents-rail" aria-label="Brief contents">
+        <div className="contents-title"><ListTree size={15} /><span>In this brief</span></div>
+        <ol>
+          {briefContents.map(([id, label], index) => (
+            <li key={id}>
+              <button
+                aria-current={activeSection === id ? "location" : undefined}
+                aria-label={`Go to ${label}`}
+                className={activeSection === id ? "active" : ""}
+                type="button"
+                onClick={() => goToSection(id)}
+              >
+                <span className="toc-index">{String(index + 1).padStart(2, "0")}</span>
+                <span className="toc-label">{label}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <span className="contents-progress">{String(briefContents.findIndex(([id]) => id === activeSection) + 1).padStart(2, "0")} / {briefContents.length}</span>
+      </nav>
       <div className="brief-scroll" ref={scrollRef}>
         <article className="brief-paper">
-          <BriefSection id="hearing-header" eyebrow="Hearing brief" title="Arora v. Meridian Estates Pvt. Ltd.">
+          <BriefSection id="hearing-header" eyebrow="Hearing brief" title={matterTitle}>
             <div className="brief-title-row">
-              <div><span className="case-number">ARB.P. 428/2026</span><p>Interim application · Petitioner’s side</p></div>
+              <div><span className="case-number">{caseNumber}</span><p>Interim application · Petitioner’s side</p></div>
               <div className="brief-header-chips">
                 <span className="header-verdict"><AlertCircle size={12} /> Partially complete</span>
                 <span className="version-chip">Version 3</span>
+                {hasPreviousBrief && <button className="previous-brief-button" type="button" onClick={onViewPreviousBrief}><History size={13} /> View previous brief</button>}
+                <button className="documents-button" type="button" onClick={onOpenDocuments}><FileText size={13} /> Documents</button>
               </div>
             </div>
             <div className="hearing-meta-grid">
@@ -587,6 +608,7 @@ function BriefEditor() {
               <ShieldAlert size={14} />
               <strong>1 blocker · 2 review items</strong>
               <span>Mandatory original document is missing. Two arguments need review.</span>
+              <button className="fix-issues-button" type="button" onClick={onToggleReview}>{reviewOpen ? "Hide issues" : "Show issues"} {reviewOpen ? <PanelRightClose size={13} /> : <PanelRightOpen size={13} />}</button>
             </div>
           </BriefSection>
 
@@ -635,10 +657,33 @@ function BriefEditor() {
             </blockquote>
           </BriefSection>
 
-          <BriefSection id="expected-opposition" eyebrow="Argument pair" title="Expected opposition">
-            <div className="argument-card">
-              <div><span className="argument-label">Expected opposition</span><h3>No immediate urgency</h3><Editable><p>The respondent may argue that no immediate harm will occur before the application is finally decided.</p></Editable></div>
-              <div className="response-block"><span className="argument-label">Prepared response</span><Editable><p>The threatened action may change the existing position and make the pending application ineffective.</p></Editable><button type="button"><FileCheck2 size={14} /> Notice dated 16 July · Page 12</button></div>
+          <BriefSection id="main-argument" eyebrow="Argument pair" title="Main argument">
+            <div className="main-argument-card">
+              <div className="main-argument-lead">
+                <Editable><h3>Existing interim protection should continue</h3></Editable>
+                <Editable><p>The notice shows a continuing threat of dispossession before the interim application is finally decided, risking irreversible prejudice to the petitioner.</p></Editable>
+              </div>
+              <div className="main-argument-evidence">
+                <div>
+                  <span>Supporting material</span>
+                  <Editable><strong>Termination notice dated 16 July 2026</strong></Editable>
+                  <Editable><small>Page 12 · Paragraph 4</small></Editable>
+                </div>
+                <div>
+                  <span>Previous-order reference</span>
+                  <Editable><p>Interim protection was continued on 18 July 2026.</p></Editable>
+                </div>
+              </div>
+              <div className="main-argument-pair">
+                <div><span>Expected opposition</span><Editable><p>There is no immediate urgency.</p></Editable></div>
+                <div><span>Response</span><Editable><p>The written notice itself shows an active threat.</p></Editable></div>
+              </div>
+              <footer className="main-argument-footer">
+                <span className="argument-review-status"><Clock3 size={14} /> Needs review</span>
+                <div>
+                  <button type="button">Edit</button><button type="button">Attach document</button><button type="button">Mark reviewed</button><button className="argument-more" type="button" aria-label="More argument actions"><MoreHorizontal size={17} /></button>
+                </div>
+              </footer>
             </div>
           </BriefSection>
 
@@ -675,34 +720,30 @@ function BriefEditor() {
   )
 }
 
-function CourtroomDocuments({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  if (collapsed) {
-    return (
-      <aside className="documents-rail collapsed">
-        <IconButton label="Expand courtroom documents" onClick={onToggle}><PanelRightOpen size={17} /></IconButton>
-        <div className="vertical-label">Courtroom documents</div>
-        <div className="rail-counts"><span className="ready">8</span><span className="review">2</span><span className="missing">1</span></div>
-      </aside>
-    )
-  }
+function FileTypeIcon({ name }: { name: string }) {
+  const type = name.includes("List of dates") ? "xlsx" : name.includes("Client instructions") || name.includes("note") ? "docx" : "pdf"
+  return <img className="file-type-icon" src={`/file-types/${type}.svg`} alt={`${type.toUpperCase()} file`} />
+}
+
+function scrollToBriefSection(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" })
+}
+
+function DocumentsDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  if (!open) return null
   return (
-    <aside className="documents-rail" aria-label="Courtroom documents">
+    <aside className="documents-drawer" aria-label="Documents">
       <header>
-        <div><span className="eyebrow">Fast retrieval</span><h2>Courtroom documents</h2></div>
-        <IconButton label="Collapse courtroom documents" onClick={onToggle}><PanelRightClose size={17} /></IconButton>
+        <div><span className="eyebrow">Courtroom record</span><h2>Documents</h2></div>
+        <button className="drawer-close" type="button" aria-label="Close documents" onPointerDown={onClose} onClick={onClose}><X size={17} /></button>
       </header>
-      <div className="document-summary">
-        <span className="ready"><strong>8</strong> ready</span>
-        <span className="review"><strong>2</strong> need review</span>
-        <span className="missing"><strong>1</strong> missing</span>
-      </div>
       <div className="document-list">
         {documentGroups.map((group) => (
           <section className={`document-group ${group.tone}`} key={group.title}>
             <h3><span />{group.title}<small>{group.files.length}</small></h3>
             {group.files.map(([name, meta]) => (
               <button type="button" key={name}>
-                <span className="file-icon"><FileText size={15} /></span>
+                <span className="file-icon"><FileTypeIcon name={name} /></span>
                 <span><strong>{name}</strong><small>{meta}</small></span>
                 <ChevronRight size={14} />
               </button>
@@ -710,38 +751,135 @@ function CourtroomDocuments({ collapsed, onToggle }: { collapsed: boolean; onTog
           </section>
         ))}
       </div>
-      <button className="add-document" type="button"><Plus size={15} /> Add courtroom document</button>
+      <button className="add-document" type="button"><Plus size={15} /> Add document</button>
+    </aside>
+  )
+}
+
+function PreviousBriefDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  if (!open) return null
+  return (
+    <aside className="previous-brief-drawer" aria-label="Previous hearing brief">
+      <header>
+        <div><span className="eyebrow">Generated brief</span><h2>Previous hearing</h2></div>
+        <button className="drawer-close" type="button" aria-label="Close previous brief" onClick={onClose}><X size={17} /></button>
+      </header>
+      <div className="previous-brief-body">
+        <time>18 July 2026</time>
+        <h3>Notice &amp; reply</h3>
+        <p>Reply from respondent and continuation of interim protection.</p>
+        <dl>
+          <div><dt>Outcome</dt><dd>Interim protection continued</dd></div>
+          <div><dt>Next step</dt><dd>Prepare interim-relief arguments</dd></div>
+          <div><dt>Version</dt><dd>Final · Generated 18 July</dd></div>
+        </dl>
+      </div>
+    </aside>
+  )
+}
+
+function PreparationReview({ collapsed, onToggle, onOpenDocuments }: { collapsed: boolean; onToggle: () => void; onOpenDocuments: () => void }) {
+  if (collapsed) {
+    return (
+      <aside className="documents-rail preparation-review collapsed" aria-label="Preparation review: 1 blocker and 2 items need review">
+        <button className="collapsed-review-trigger" type="button" onClick={onToggle} aria-label="Show 3 preparation issues">
+          <span className="collapsed-review-icon"><ShieldAlert size={17} /></span>
+          <span className="collapsed-review-total"><strong>3</strong><small>issues</small></span>
+          <span className="vertical-label">Needs attention</span>
+          <span className="rail-counts"><i className="missing">1</i><i className="review">2</i></span>
+          <PanelRightOpen className="collapsed-review-open" size={15} />
+        </button>
+      </aside>
+    )
+  }
+  return (
+    <aside className="documents-rail preparation-review" aria-label="Preparation review">
+      <header>
+        <div><span className="eyebrow">Readiness</span><h2>Preparation Review</h2></div>
+        <IconButton label="Collapse preparation review" onClick={onToggle}><PanelRightClose size={17} /></IconButton>
+      </header>
+      <div className="review-summary">
+        <span className="missing"><strong>1</strong> blocker</span>
+        <span className="review"><strong>2</strong> need review</span>
+        <span className="ready"><strong>8</strong> completed</span>
+      </div>
+      <div className="review-list">
+        <h3>Unresolved items</h3>
+        <button className="review-item blocker" type="button" onClick={onOpenDocuments}>
+          <span className="review-item-type">Document · Blocker</span>
+          <strong>Original agreement is missing.</strong>
+          <span className="review-item-action">Upload document <ArrowRight size={13} /></span>
+        </button>
+        <button className="review-item review" type="button" onClick={() => scrollToBriefSection("main-argument")}>
+          <span className="review-item-type">Argument · Review</span>
+          <strong>Balance-of-convenience argument needs review.</strong>
+          <span className="review-item-action">Open argument <ArrowRight size={13} /></span>
+        </button>
+        <button className="review-item review" type="button" onClick={() => scrollToBriefSection("previous-order")}>
+          <span className="review-item-type">Previous order · Review</span>
+          <strong>Outcome was entered manually.</strong>
+          <span className="review-item-action">Verify details <ArrowRight size={13} /></span>
+        </button>
+        <details className="completed-checks">
+          <summary><span><i className="completed-check-icon"><Check size={13} /></i>8 completed checks</span><ChevronDown size={14} /></summary>
+          <ul>
+            <li>Hearing date confirmed</li><li>Courtroom identified</li><li>Respondent reply linked</li><li>Draft request prepared</li>
+          </ul>
+        </details>
+      </div>
     </aside>
   )
 }
 
 function BriefWorkspace({
-  timelineCollapsed,
   docsCollapsed,
-  onTimelineToggle,
   onDocsToggle,
+  matterTitle,
+  caseNumber,
 }: {
-  timelineCollapsed: boolean
   docsCollapsed: boolean
-  onTimelineToggle: () => void
   onDocsToggle: () => void
+  matterTitle: string
+  caseNumber: string
 }) {
+  const [documentsOpen, setDocumentsOpen] = useState(false)
+  const [previousBriefOpen, setPreviousBriefOpen] = useState(false)
+  const hasPreviousBrief = true
   return (
-    <main className={`brief-workspace ${timelineCollapsed ? "timeline-is-collapsed" : ""} ${docsCollapsed ? "docs-are-collapsed" : ""}`}>
-      <CompactTimeline collapsed={timelineCollapsed} onToggle={onTimelineToggle} />
-      <BriefEditor />
-      <CourtroomDocuments collapsed={docsCollapsed} onToggle={onDocsToggle} />
+    <main className={`brief-workspace ${docsCollapsed ? "docs-are-collapsed" : ""}`}>
+      <BriefEditor
+        hasPreviousBrief={hasPreviousBrief}
+        onOpenDocuments={() => setDocumentsOpen(true)}
+        onToggleReview={onDocsToggle}
+        onViewPreviousBrief={() => setPreviousBriefOpen(true)}
+        reviewOpen={!docsCollapsed}
+        matterTitle={matterTitle}
+        caseNumber={caseNumber}
+      />
+      <PreparationReview collapsed={docsCollapsed} onToggle={onDocsToggle} onOpenDocuments={() => setDocumentsOpen(true)} />
+      <DocumentsDrawer open={documentsOpen} onClose={() => setDocumentsOpen(false)} />
+      <PreviousBriefDrawer open={previousBriefOpen} onClose={() => setPreviousBriefOpen(false)} />
     </main>
   )
 }
 
-export function HearingPreparationPage({ onPhaseChange, resetToken = 0 }: { onPhaseChange?: (phase: HearingPreparationPhase) => void; resetToken?: number }) {
+export function HearingPreparationPage({
+  onPhaseChange,
+  resetToken = 0,
+  matterTitle = "Arora v. Meridian Estates Pvt. Ltd.",
+  caseNumber = "ARB.P. 428/2026",
+}: {
+  onPhaseChange?: (phase: HearingPreparationPhase) => void
+  resetToken?: number
+  matterTitle?: string
+  caseNumber?: string
+}) {
   const [phase, setPhase] = useState<HearingPreparationPhase>("timeline")
   const [scenario, setScenario] = useState<Scenario>("A")
-  const [controlOpen, setControlOpen] = useState(true)
+  const [controlOpen, setControlOpen] = useState(false)
   const [reviewOpen, setReviewOpen] = useState(false)
-  const [timelineCollapsed, setTimelineCollapsed] = useState(false)
-  const [docsCollapsed, setDocsCollapsed] = useState(false)
+  const [orderPickerOpen, setOrderPickerOpen] = useState(false)
+  const [docsCollapsed, setDocsCollapsed] = useState(true)
 
   useEffect(() => {
     const handleShortcut = (event: KeyboardEvent) => {
@@ -762,43 +900,55 @@ export function HearingPreparationPage({ onPhaseChange, resetToken = 0 }: { onPh
   useEffect(() => {
     if (resetToken === 0) return
     setReviewOpen(false)
+    setDocsCollapsed(true)
     setPhase("timeline")
   }, [resetToken])
 
-  const startPreparation = () => setPhase("scenario")
+  const startPreparation = () => {
+    setPhase("scenario")
+  }
   const chooseScenario = (value: Scenario) => {
     setScenario(value)
     if (phase !== "timeline") setPhase("scenario")
     setReviewOpen(false)
   }
+  const openOrderPicker = () => {
+    setReviewOpen(false)
+    setOrderPickerOpen(true)
+  }
 
   return (
     <div className="hearing-prep-page">
       <section className="hearing-prep-main">
-        {phase === "timeline" && <HearingTimeline onStart={startPreparation} />}
-        {phase === "scenario" && (
-          <div className="scenario-workspace">
-            <CompactTimeline collapsed={timelineCollapsed} onToggle={() => setTimelineCollapsed((value) => !value)} />
-            <ScenarioPanel scenario={scenario} onReview={() => setReviewOpen(true)} />
-          </div>
-        )}
-        {phase === "brief" && (
-          <BriefWorkspace
-            timelineCollapsed={timelineCollapsed}
-            docsCollapsed={docsCollapsed}
-            onTimelineToggle={() => setTimelineCollapsed((value) => !value)}
-            onDocsToggle={() => setDocsCollapsed((value) => !value)}
-          />
-        )}
+        <div className={`preparation-workspace phase-${phase} ${phase === "timeline" ? "chronology-expanded" : phase === "scenario" ? "chronology-working" : "brief-only"}`}>
+          {phase !== "brief" && <HearingTimeline
+            working={phase === "scenario"}
+            onStart={startPreparation}
+            caseNumber={caseNumber}
+          />}
+          {phase === "scenario" && (
+            <div className="scenario-workspace">
+              <ScenarioPanel scenario={scenario} onReview={() => setReviewOpen(true)} onChooseOrder={openOrderPicker} />
+            </div>
+          )}
+          {phase === "brief" && (
+            <BriefWorkspace
+              docsCollapsed={docsCollapsed}
+              onDocsToggle={() => setDocsCollapsed((value) => !value)}
+              matterTitle={matterTitle}
+              caseNumber={caseNumber}
+            />
+          )}
+        </div>
       </section>
       <DemoControl
         open={controlOpen}
         scenario={scenario}
         onScenario={chooseScenario}
         onClose={() => setControlOpen(false)}
-        onOpen={() => setControlOpen(true)}
       />
-      {reviewOpen && <ReviewDialog onClose={() => setReviewOpen(false)} onConfirm={() => { setReviewOpen(false); setPhase("brief") }} />}
+      {reviewOpen && <ReviewDialog onClose={() => setReviewOpen(false)} onChooseOrder={openOrderPicker} onConfirm={() => { setReviewOpen(false); setPhase("brief") }} />}
+      {orderPickerOpen && <OrderPickerDialog onClose={() => setOrderPickerOpen(false)} />}
     </div>
   )
 }
