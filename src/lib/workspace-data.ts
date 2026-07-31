@@ -157,38 +157,6 @@ export function matterNavLabel(page: MatterPageKey): string {
   return "Overview"
 }
 
-export type Playbook = {
-  id: string
-  title: string
-  meta: string
-  owner: "personal" | "chamber"
-  updated: string
-  updatedAt: number
-  needsAttention?: string
-}
-
-export const playbooks: Playbook[] = [
-  { id: "pb-bail", title: "Anticipatory bail — checklist", meta: "12 steps · Criminal", owner: "personal", updated: "Updated today", updatedAt: 6 },
-  { id: "pb-injunction", title: "Interim injunction playbook", meta: "9 steps · Civil", owner: "chamber", updated: "Updated 2 days ago", updatedAt: 5, needsAttention: "New chamber precedent to review" },
-  { id: "pb-arbitration", title: "Section 9 arbitration relief", meta: "7 steps · Arbitration", owner: "chamber", updated: "Updated 3 days ago", updatedAt: 4 },
-  { id: "pb-contract", title: "Commercial contract review", meta: "15 steps · Commercial", owner: "personal", updated: "Updated 4 days ago", updatedAt: 3, needsAttention: "Missing indemnity clause template" },
-  { id: "pb-notice", title: "Legal notice response", meta: "5 steps · General", owner: "personal", updated: "Updated last week", updatedAt: 2 },
-  { id: "pb-succession", title: "Succession filing sequence", meta: "11 steps · Family", owner: "chamber", updated: "Updated last week", updatedAt: 1 },
-]
-
-export function getRecentPlaybooks(count = 4): Playbook[] {
-  return [...playbooks].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, count)
-}
-export function getPersonalPlaybooks(): Playbook[] {
-  return playbooks.filter((playbook) => playbook.owner === "personal")
-}
-export function getChamberPlaybooks(): Playbook[] {
-  return playbooks.filter((playbook) => playbook.owner === "chamber")
-}
-export function getAttentionPlaybooks(): Playbook[] {
-  return playbooks.filter((playbook) => playbook.needsAttention)
-}
-
 export type DocRow = { name: string; meta: string; status: "ready" | "review" | "missing" }
 const docPool = [
   "Vakalatnama", "Memo of parties", "Index of documents", "Affidavit of service",

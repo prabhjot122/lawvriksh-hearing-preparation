@@ -129,9 +129,9 @@ button { cursor: pointer; }
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 0 9px;
+  padding: 0 9px 0 15px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 10px;
   background: #fffaf4;
   color: #27272a;
   font-size: 13px;
@@ -169,6 +169,7 @@ button { cursor: pointer; }
 
 .main-content { min-width: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
 .hearing-host { min-width: 0; min-height: 0; flex: 1; overflow: hidden; }
+.page-host { min-width: 0; min-height: 0; flex: 1; overflow: hidden; }
 .topbar {
   position: sticky;
   top: 0;

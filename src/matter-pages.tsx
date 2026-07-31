@@ -2,7 +2,6 @@ import { useState } from "react"
 import {
   AlertTriangle,
   ArrowRight,
-  BookMarked,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -19,11 +18,7 @@ import {
 
 import { MatterSwitcher } from "@/sidebar"
 import {
-  getAttentionPlaybooks,
-  getChamberPlaybooks,
-  getPersonalPlaybooks,
   getRecentMatters,
-  getRecentPlaybooks,
   matterDocuments,
   matterDrafts,
   matterFacts,
@@ -290,39 +285,6 @@ export function MatterDocsMatrixPage({ matter }: { matter: Matter }) {
           </div>
         ))}
       </div>
-    </div>
-  )
-}
-
-function PlaybookSection({ title, items, attention }: { title: string; items: { id: string; title: string; meta: string; needsAttention?: string }[]; attention?: boolean }) {
-  if (!items.length) return null
-  return (
-    <section className="playbook-section">
-      <h2>{title}</h2>
-      <div className="playbook-card-grid">
-        {items.map((item) => (
-          <div className={`playbook-card ${attention ? "attention" : ""}`} key={item.id}>
-            <BookMarked size={16} />
-            <strong>{item.title}</strong>
-            <span>{attention ? item.needsAttention : item.meta}</span>
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-export function PlaybooksPage() {
-  return (
-    <div className="playbooks-page">
-      <header className="playbooks-page-header">
-        <div><h1>Playbooks</h1><p>Structured step-by-step guides for recurring matter types.</p></div>
-        <button className="primary-button-lg"><Plus size={15} /> New playbook</button>
-      </header>
-      <PlaybookSection title="Recent Playbooks" items={getRecentPlaybooks(4)} />
-      <PlaybookSection title="Personal Playbooks" items={getPersonalPlaybooks()} />
-      <PlaybookSection title="Chamber Playbooks" items={getChamberPlaybooks()} />
-      <PlaybookSection title="Playbooks Needing Attention" items={getAttentionPlaybooks()} attention />
     </div>
   )
 }
