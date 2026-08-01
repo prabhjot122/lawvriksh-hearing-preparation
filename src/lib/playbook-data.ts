@@ -4,6 +4,25 @@
    in-memory state, no backend. Everything is simulated.
    ========================================================================== */
 
+import {
+  buildQuestions,
+  emptyPositions,
+  inferControlType,
+  inferParams,
+  inferPositions,
+  inferReason,
+  inferSeverity,
+  inferSuggestedAction,
+  guessExecutionType,
+  makeProfile,
+  matchRuleToProfile,
+  type ExecutionType,
+  type PlaybookProfile,
+  type RuleParams,
+  type RulePositions,
+  type RuleQuestion,
+} from "./playbook-execution"
+
 let uidCounter = 1
 export function uid(prefix: string) {
   return `${prefix}_${uidCounter++}_${Math.random().toString(36).slice(2, 7)}`
@@ -62,6 +81,25 @@ export type InstructionBlock = {
   lastModifiedDaysAgo: number
   publishedVersion: number | null
   _metaExpanded?: boolean
+  _execEditing?: boolean
+
+  /* --- unified Playbook + Compliance structure (§4, §8.3–8.5) --- */
+  /** Level 1: where LawVriksh runs this rule. */
+  execType: ExecutionType
+  /** Level 2: the execution-type-specific parameter bag. */
+  params: RuleParams
+  /** §5 — only used by execution types that define a legal position. */
+  positions: RulePositions
+  controlType: string
+  severity: string
+  reason: string
+  suggestedAction: string
+  replacementWording: string
+  /** Level 3: asked one at a time, inside the rule block. */
+  questions: RuleQuestion[]
+  answeredQuestionIds: string[]
+  /** true once the lawyer has (implicitly or explicitly) confirmed the type. */
+  execConfirmed: boolean
 }
 
 export type PlaybookBlock = HeadingBlock | InstructionBlock
@@ -77,6 +115,22 @@ export type PlaybookRecord = {
   history: InstructionBlock[]
   tags: string[]
   blocks: PlaybookBlock[]
+  /* §2 — the Playbook's own identity. Inferred, never a setup form. */
+  profile: PlaybookProfile
+  /** §12 — change history entries, newest first. */
+  changeLog: ChangeEntry[]
+}
+
+export type ChangeEntry = { id: string; text: string; version: string; when: string; who: string }
+
+export function logChange(pb: PlaybookRecord, text: string) {
+  pb.changeLog.unshift({
+    id: uid("chg"),
+    text,
+    version: `Draft v${pb.activeVersion + 1}`,
+    when: "Just now",
+    who: pb.profile.owner,
+  })
 }
 
 export function isInstruction(b: PlaybookBlock): b is InstructionBlock {
@@ -97,6 +151,30 @@ type ConfirmedOpts = {
   supersededBy?: string | null
   lastModifiedDaysAgo?: number
   publishedVersion?: number | null
+  execType?: ExecutionType
+  params?: RuleParams
+  positions?: Partial<RulePositions>
+  severity?: string
+  reason?: string
+  suggestedAction?: string
+  replacementWording?: string
+  execConfirmed?: boolean
+}
+
+/** Derive the whole execution-side structure for a sentence in one call. */
+export function deriveExecution(raw: string, opts: ConfirmedOpts = {}) {
+  const execType = opts.execType || guessExecutionType(raw)
+  const params = { ...inferParams(raw, execType), ...(opts.params || {}) }
+  return {
+    execType,
+    params,
+    positions: { ...inferPositions(raw, execType), ...(opts.positions || {}) },
+    controlType: inferControlType(raw, execType),
+    severity: opts.severity || inferSeverity(raw, execType),
+    reason: opts.reason || inferReason(raw, execType, params),
+    suggestedAction: opts.suggestedAction || inferSuggestedAction(raw, execType),
+    replacementWording: opts.replacementWording || "",
+  }
 }
 
 export function makeConfirmedBlock(
@@ -108,6 +186,7 @@ export function makeConfirmedBlock(
   usedBy: string[],
   opts: ConfirmedOpts = {},
 ): InstructionBlock {
+  const exec = deriveExecution(raw, opts)
   return {
     id: uid("blk"),
     type: "instruction",
@@ -127,6 +206,10 @@ export function makeConfirmedBlock(
     supersededBy: opts.supersededBy || null,
     lastModifiedDaysAgo: opts.lastModifiedDaysAgo != null ? opts.lastModifiedDaysAgo : 0,
     publishedVersion: opts.publishedVersion != null ? opts.publishedVersion : null,
+    ...exec,
+    questions: [],
+    answeredQuestionIds: [],
+    execConfirmed: opts.execConfirmed !== false,
   }
 }
 
@@ -154,11 +237,92 @@ export function makeEmptyBlock(prefill?: string): InstructionBlock {
     supersededBy: null,
     lastModifiedDaysAgo: 0,
     publishedVersion: null,
+    execType: "Document Review",
+    params: {},
+    positions: emptyPositions(),
+    controlType: "Advisory",
+    severity: "Low",
+    reason: "",
+    suggestedAction: "",
+    replacementWording: "",
+    questions: [],
+    answeredQuestionIds: [],
+    execConfirmed: false,
   }
 }
 
 export function createSeedPlaybooks(): PlaybookRecord[] {
   return [
+    /* ------------------------------------------------------------------
+       §7 — one Playbook carrying five different execution types. This is
+       the reference record for the whole unified model.
+       ------------------------------------------------------------------ */
+    {
+      id: uid("pb"),
+      name: "NDA Review Playbook",
+      description: "Review and standardise NDA terms before signature.",
+      status: "active",
+      scope: "mine",
+      editedDaysAgo: 3,
+      activeVersion: 3,
+      history: [],
+      changeLog: [
+        { id: uid("chg"), text: "Confidentiality duration changed from three years to two years.", version: "v1.3", when: "3 days ago", who: "Prabhjot Jaswal" },
+        { id: uid("chg"), text: "Playbook published as Active v1.3.", version: "v1.3", when: "3 days ago", who: "Prabhjot Jaswal" },
+        { id: uid("chg"), text: "Profile changed — jurisdiction set to India.", version: "v1.2", when: "2 weeks ago", who: "Prabhjot Jaswal" },
+      ],
+      profile: makeProfile({
+        purpose: "Contract review", legalDomain: "Corporate / Commercial",
+        documentType: "NDA", jurisdiction: "India", scope: "Personal",
+      }),
+      tags: ["nda", "confidentiality", "contract", "clause", "indemnity", "arbitration", "corporate", "non-disclosure"],
+      blocks: [
+        makeHeading("Clause positions"),
+        makeConfirmedBlock(
+          "The confidentiality period should not exceed three years.",
+          "Any", "Any", "Any", "Advocate review required", ["Compliance"],
+          {
+            execType: "Document Review", lastModifiedDaysAgo: 3, publishedVersion: 3,
+            params: { documentType: "NDA", clauseType: "Confidentiality duration", side: "Recipient", jurisdiction: "India", missingClause: "Flag as missing clause" },
+            severity: "High",
+            replacementWording: "…shall remain confidential for a period of two (2) years from the date of disclosure.",
+          }),
+        makeConfirmedBlock(
+          "Flag unlimited liability in any NDA.",
+          "Any", "Any", "Any", "Mandatory check", ["Compliance"],
+          {
+            execType: "Document Review", protectedRule: true, lastModifiedDaysAgo: 20, publishedVersion: 2,
+            params: { documentType: "NDA", clauseType: "Limitation of liability", side: "Recipient", jurisdiction: "India" },
+            severity: "Critical",
+          }),
+        makeHeading("Drafting standards"),
+        makeConfirmedBlock(
+          "Insert an arbitration clause with Bhopal as the seat.",
+          "Any", "Any", "Any", "Mandatory check", ["Compliance"],
+          {
+            execType: "Drafting", lastModifiedDaysAgo: 3, publishedVersion: 3,
+            params: { documentType: "NDA", clauseType: "Arbitration", side: "Any side", wordingMode: "Required wording", requiredElement: "Bhopal seat", insertAt: "Dispute resolution section", jurisdiction: "Madhya Pradesh" },
+            severity: "High",
+          }),
+        makeHeading("Checks before signature"),
+        makeConfirmedBlock(
+          "Verify the legal names and registration numbers of all companies.",
+          "Any", "Any", "Any", "Mandatory check", ["Compliance"],
+          {
+            execType: "Fact Verification", lastModifiedDaysAgo: 12, publishedVersion: 3,
+            params: { factType: "Company name and registration number", requiredSource: "Incorporation document", verifyCondition: "Values must match across relevant documents", mismatchAction: "Send to Fact Verification", missingFact: "Flag as missing", corroboration: "Not required" },
+            severity: "High",
+          }),
+        makeConfirmedBlock(
+          "Obtain board authorisation before executing the agreement.",
+          "Any", "Any", "Any", "Mandatory check", ["Compliance"],
+          {
+            execType: "Matter Management", lastModifiedDaysAgo: 12, publishedVersion: 3,
+            params: { trigger: "Before execution", requiredAction: "obtain board authorisation", deadline: "Before execution", priority: "High", matterType: "Corporate transaction", completionEvidence: "Board resolution" },
+            severity: "High",
+          }),
+      ],
+    },
     {
       id: uid("pb"),
       name: "Civil Evidence Stage Practices",
@@ -168,32 +332,37 @@ export function createSeedPlaybooks(): PlaybookRecord[] {
       editedDaysAgo: 2,
       activeVersion: 3,
       history: [],
+      changeLog: [{ id: uid("chg"), text: "Playbook published as Active v3.", version: "v3", when: "2 days ago", who: "Prabhjot Jaswal" }],
+      profile: makeProfile({
+        purpose: "Hearing preparation", legalDomain: "Civil / Property",
+        documentType: "Any document", jurisdiction: "India", scope: "Personal",
+      }),
       tags: ["civil", "evidence", "evidence stage", "document", "documents", "district court", "sale deed", "property"],
       blocks: [
         makeConfirmedBlock(
           "Whenever a civil matter reaches the evidence stage, verify that the original documents are available.",
           "Civil matters", "Evidence stage", "Any", "Mandatory check",
           ["Hearing Prep", "Compliance"],
-          { legislation: "CPC", protectedRule: true, lastModifiedDaysAgo: 40, publishedVersion: 2 }),
+          { legislation: "CPC", protectedRule: true, lastModifiedDaysAgo: 40, publishedVersion: 2, execType: "Hearing Preparation" }),
         makeConfirmedBlock(
           "Require the certified copy of the sale deed when the matter involves a property dispute.",
           "Civil matters", "Evidence stage", "Any", "Advocate review required",
           ["Compliance"],
-          { legislation: "CPC", lastModifiedDaysAgo: 12, publishedVersion: 3 }),
+          { legislation: "CPC", lastModifiedDaysAgo: 12, publishedVersion: 3, execType: "Hearing Preparation" }),
         makeHeading("Review instructions"),
         makeConfirmedBlock(
           "Always check that the previous court order has been reviewed before an argument hearing.",
           "Any", "Arguments", "Any", "Advocate review required",
           ["Hearing Prep", "Compliance"],
           {
-            lastModifiedDaysAgo: 12, publishedVersion: 3,
+            lastModifiedDaysAgo: 12, publishedVersion: 3, execType: "Hearing Preparation",
             conflict: { note: "Overlaps with a similar order-review rule in Arguments Hearing Checklist — worth aligning the wording." },
           }),
         makeConfirmedBlock(
           "Flag if witness list has not been updated within 3 days of the evidence date.",
           "Civil matters", "Evidence stage", "Any", "Advisory only",
           ["Hearing Prep"],
-          { lastModifiedDaysAgo: 2, publishedVersion: 3 }),
+          { lastModifiedDaysAgo: 2, publishedVersion: 3, execType: "Hearing Preparation" }),
       ],
     },
     {
@@ -205,18 +374,24 @@ export function createSeedPlaybooks(): PlaybookRecord[] {
       editedDaysAgo: 1,
       activeVersion: 0,
       history: [],
+      changeLog: [],
+      /* Jurisdiction was never resolved — Review Playbook asks for it. */
+      profile: makeProfile({
+        purpose: "Hearing preparation", legalDomain: "Civil / Property",
+        documentType: "Any document", jurisdiction: null, scope: "Personal", confirmed: false,
+      }),
       tags: ["arguments", "argument", "final hearing", "written submissions", "paper-book", "paper book"],
       blocks: [
         makeConfirmedBlock(
           "Confirm that written submissions have been filed at least 2 days before final arguments.",
           "Any", "Arguments", "Any", "Mandatory check",
           ["Compliance"],
-          { lifecycle: "proposed", origin: "seed", lastModifiedDaysAgo: 1 }),
+          { lifecycle: "proposed", origin: "seed", lastModifiedDaysAgo: 1, execType: "Hearing Preparation" }),
         makeConfirmedBlock(
           "Remind the team to carry the compiled paper-book to every arguments hearing.",
           "Any", "Arguments", "Any", "Advisory only",
           ["Hearing Prep"],
-          { lifecycle: "proposed", origin: "seed", lastModifiedDaysAgo: 1 }),
+          { lifecycle: "proposed", origin: "seed", lastModifiedDaysAgo: 1, execType: "Hearing Preparation" }),
       ],
     },
     {
@@ -228,6 +403,11 @@ export function createSeedPlaybooks(): PlaybookRecord[] {
       editedDaysAgo: 8,
       activeVersion: 2,
       history: [],
+      changeLog: [{ id: uid("chg"), text: "Playbook published as Active v2.", version: "v2", when: "1 week ago", who: "Prabhjot Jaswal" }],
+      profile: makeProfile({
+        purpose: "Litigation practice", legalDomain: "Criminal",
+        documentType: "Any document", jurisdiction: "Madhya Pradesh", scope: "Chamber",
+      }),
       tags: ["cheque bounce", "cheque", "s.138", "138", "ni act", "notice", "criminal", "magistrate court", "complaint"],
       blocks: [
         makeHeading("Deadlines"),
@@ -258,6 +438,10 @@ export function createSeedPlaybooks(): PlaybookRecord[] {
       editedDaysAgo: 21,
       activeVersion: 0,
       history: [],
+      changeLog: [],
+      /* Deliberately thin: purpose, document type and jurisdiction were never
+         inferred, so Review Playbook must run the profile checkpoint first. */
+      profile: { purpose: null, legalDomain: "Criminal", documentType: null, jurisdiction: null, scope: "Personal", owner: "Prabhjot Jaswal", provisional: true, confirmed: false },
       tags: ["bail", "criminal", "sessions court", "fir", "remand"],
       blocks: [
         makeConfirmedBlock(
@@ -276,6 +460,11 @@ export function createSeedPlaybooks(): PlaybookRecord[] {
       editedDaysAgo: 5,
       activeVersion: 1,
       history: [],
+      changeLog: [{ id: uid("chg"), text: "Playbook published as Active v1.", version: "v1", when: "5 days ago", who: "Prabhjot Jaswal" }],
+      profile: makeProfile({
+        purpose: "Compliance monitoring", legalDomain: "Consumer",
+        documentType: "General contract review", jurisdiction: "India", scope: "Chamber",
+      }),
       tags: ["consumer", "consumer forum", "complaint", "deficiency", "service"],
       blocks: [
         makeConfirmedBlock(
@@ -400,6 +589,15 @@ export function autoStructure(block: InstructionBlock, pb: PlaybookRecord) {
   const rawLower = block.raw.toLowerCase()
   const cover = playbookCoverage(pb)
 
+  /* §8.5 Level 1 + 2 — suggest the execution type first, then fill only the
+     parameters that type actually uses. Level 3 questions come from whatever
+     could not be inferred. */
+  const exec = deriveExecution(block.raw)
+  Object.assign(block, exec)
+  block.execConfirmed = false
+  block.questions = buildQuestions(block.raw, exec.execType, exec.params, pb.profile)
+  block.answeredQuestionIds = []
+
   const guessed = {
     applyTo: guessApplyTo(rawLower),
     applyWhen: guessApplyWhen(rawLower),
@@ -429,7 +627,34 @@ export function computeReview(pb: PlaybookRecord, importedQueueLength: number) {
   const conflicts = instr.filter((b) => b.state === "confirmed" && b.conflict).map((b) => b.id)
   const missingApplicability = instr.filter((b) => b.state === "confirmed" && b.applyTo === "Select manually").map((b) => b.id)
   const proposed = instr.filter((b) => b.state === "confirmed" && b.lifecycle === "proposed")
-  return { incomplete, conflicts, missingApplicability, unconfirmedImports: importedQueueLength, proposed }
+  /* §8.5 Level 3 — rules still holding an unanswered question. */
+  const openQuestions = instr
+    .filter((b) => b.state === "confirmed" && b.questions.some((q) => !b.answeredQuestionIds.includes(q.id)))
+    .map((b) => b.id)
+  /* §8.4 — rules whose parameters do not fit this Playbook's profile. */
+  const offProfile = instr
+    .filter((b) => b.state === "confirmed" && !matchRuleToProfile(b, pb.profile).eligible)
+    .map((b) => b.id)
+  return {
+    incomplete, conflicts, missingApplicability,
+    unconfirmedImports: importedQueueLength, proposed, openQuestions, offProfile,
+  }
+}
+
+/** §9 — the shape the matching engine needs from a rule. */
+export function ruleSources(pb: PlaybookRecord) {
+  return pb.blocks
+    .filter((b): b is InstructionBlock => isInstruction(b) && b.state === "confirmed")
+    .map((b) => ({ raw: b.raw, execType: b.execType, params: b.params }))
+}
+
+export function executionBreakdown(pb: PlaybookRecord): { type: string; count: number }[] {
+  const counts = new Map<string, number>()
+  pb.blocks.forEach((b) => {
+    if (!isInstruction(b) || b.state !== "confirmed") return
+    counts.set(b.execType, (counts.get(b.execType) || 0) + 1)
+  })
+  return [...counts.entries()].map(([type, count]) => ({ type, count })).sort((a, b) => b.count - a.count)
 }
 
 export function hashNum(str: string, min: number, max: number): number {
@@ -456,7 +681,7 @@ export function getVersionInfo(pb: PlaybookRecord) {
   const hasPending = pb.blocks.some((b) => isInstruction(b) && b.lifecycle === "proposed")
   return {
     activeLabel: pb.activeVersion > 0 ? `Active version: v${pb.activeVersion}` : "Not yet published",
-    draftLabel: `Editing: Draft v${pb.activeVersion + 1}`,
+    draftLabel: pb.activeVersion === 0 ? "Editing: Draft v1.0" : `Editing: Draft v${pb.activeVersion + 1}`,
     hasPending,
   }
 }
@@ -507,6 +732,13 @@ export function publishPlaybook(pb: PlaybookRecord) {
   pb.blocks = pb.blocks.filter((b) => !isInstruction(b) || b.lifecycle !== "superseded")
   pb.activeVersion = nextVersion
   pb.status = "active"
+  /* §3B — draft profile changes only become active on publish. */
+  pb.profile.provisional = false
+  pb.profile.confirmed = true
+  pb.changeLog.unshift({
+    id: uid("chg"), text: `Playbook published as Active v${nextVersion}.`,
+    version: `v${nextVersion}`, when: "Just now", who: pb.profile.owner,
+  })
 }
 
 export function addInstructionToPlaybook(
@@ -515,10 +747,15 @@ export function addInstructionToPlaybook(
   raw: string,
   applyTo: string | null,
   applyWhen: string | null,
-  opts: { court?: string; legislation?: string; origin?: Origin; replaces?: string | null } = {},
+  opts: {
+    court?: string; legislation?: string; origin?: Origin; replaces?: string | null
+    execType?: ExecutionType; params?: RuleParams; positions?: Partial<RulePositions>
+    severity?: string; reason?: string; suggestedAction?: string
+    questions?: RuleQuestion[]; answeredQuestionIds?: string[]; importance?: string
+  } = {},
 ): InstructionBlock {
   const importances = ["Advocate review required", "Mandatory check", "Advisory only"]
-  const importance = importances[Math.floor(Math.random() * importances.length)]
+  const importance = opts.importance || importances[Math.floor(Math.random() * importances.length)]
   const usedByOptions = [["Hearing Prep", "Compliance"], ["Compliance"], ["Hearing Prep"]]
   const usedBy = usedByOptions[Math.floor(Math.random() * usedByOptions.length)]
   const block = makeConfirmedBlock(raw, applyTo, applyWhen, opts.court || "Any", importance, usedBy, {
@@ -527,7 +764,15 @@ export function addInstructionToPlaybook(
     origin: opts.origin || "typed",
     replaces: opts.replaces || null,
     lastModifiedDaysAgo: 0,
+    execType: opts.execType,
+    params: opts.params,
+    positions: opts.positions,
+    severity: opts.severity,
+    reason: opts.reason,
+    suggestedAction: opts.suggestedAction,
   })
+  block.questions = opts.questions || []
+  block.answeredQuestionIds = opts.answeredQuestionIds || []
   if (opts.replaces) {
     const oldBlock = pb.blocks.find((b) => b.id === opts.replaces)
     if (oldBlock) block.conflict = null // an intentional replace is not a conflict
@@ -552,6 +797,7 @@ export function addInstructionToPlaybook(
   }
   ensureTrailingEmptyBlock(pb)
   pb.editedDaysAgo = 0
+  logChange(pb, `Rule added — “${raw.length > 60 ? raw.slice(0, 60) + "…" : raw}”`)
   return block
 }
 
@@ -710,9 +956,11 @@ export function splitIntoRules(raw: string): string[] {
   return parts.length ? parts : [text]
 }
 
+/* Demo fillers, chosen so a short instruction still produces rules with three
+   different execution types — the composer is where that difference shows. */
 export const RULE_FILLERS = [
-  () => "Confirm this requirement has been checked before the relevant hearing.",
-  () => "Flag if this requirement has not been met by the previous hearing.",
+  () => "Verify the legal names and registration numbers of all parties.",
+  () => "Escalate indemnity obligations above 10 lakh before execution.",
 ]
 
 /* ---------------------------------------------------------------------- */
@@ -731,7 +979,7 @@ export function toSidebarShape(pb: PlaybookRecord): SidebarPlaybook {
   return {
     id: pb.id,
     title: pb.name,
-    meta: `${count} rule${count === 1 ? "" : "s"} · ${pb.scope === "mine" ? "Personal" : "Chamber"}`,
+    meta: `${count} rule${count === 1 ? "" : "s"} · ${pb.profile.documentType || pb.profile.legalDomain || (pb.scope === "mine" ? "Personal" : "Chamber")}`,
     needsAttention: getConflictNote(pb),
   }
 }
