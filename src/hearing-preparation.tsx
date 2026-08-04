@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock3,
+  Eye,
   FileCheck2,
   FileQuestion,
   FileText,
@@ -28,7 +29,7 @@ import {
   X,
 } from "lucide-react"
 
-type Scenario = "A" | "B" | "D"
+type Scenario = "A" | "D"
 export type HearingPreparationPhase = "timeline" | "scenario" | "brief"
 
 type Hearing = {
@@ -40,11 +41,13 @@ type Hearing = {
   order: string
   outcome: string
   next?: boolean
+  hasPreviousPreparation?: boolean
 }
 
 const hearings: Hearing[] = [
   {
     date: "08 JUN",
+    hasPreviousPreparation: true,
     day: "2026 · MON",
     stage: "Pre-filing conference",
     purpose: "Finalize urgent-relief strategy and filing papers",
@@ -73,6 +76,7 @@ const hearings: Hearing[] = [
   },
   {
     date: "18 JUL",
+    hasPreviousPreparation: true,
     day: "2026 · SAT",
     stage: "Notice & reply",
     purpose: "Reply from respondent and continuation of protection",
@@ -91,6 +95,7 @@ const hearings: Hearing[] = [
   },
   {
     date: "27 JUN",
+    hasPreviousPreparation: true,
     day: "2026 · SAT",
     stage: "Mentioning",
     purpose: "Request for urgent listing",
@@ -214,6 +219,11 @@ function TimelineElement({ hearing, onStart }: { hearing: Hearing; onStart: () =
               <span><AlertCircle size={14} /> Previous order needs attention</span>
             </div>
           )}
+          {!hearing.next && hearing.hasPreviousPreparation && (
+            <div className="next-actions previous-preparation-action">
+              <button className="previous-preparation-button" type="button"><History size={14} /> View previous preparation</button>
+            </div>
+          )}
         </div>
       </article>
     </VerticalTimelineElement>
@@ -275,14 +285,20 @@ function ScenarioPanel({
             <h1>Previous order found</h1>
             <p>Signed order dated <strong>18 July 2026</strong> matches the previous hearing.</p>
           </div>
+          <div className="found-order-document">
+            <span className="found-order-file"><FileTypeIcon name="Order_18-07-2026_signed.pdf" /></span>
+            <div><strong>Order_18-07-2026_signed.pdf</strong><span>PDF · Signed order · 6 pages</span></div>
+            <button className="order-preview-icon" type="button" onClick={() => setPreviewOpen((value) => !value)} aria-label="Preview signed order"><Eye size={16} /></button>
+          </div>
           <div className="extraction-state"><Sparkles size={15} /> Extracting directions and next-hearing details…</div>
+          {previewOpen && <div className="likely-preview found-order-preview" role="region" aria-label="Order preview"><span>Page 1 of 6</span><p>Interim protection shall continue until the next date of hearing. The respondent shall file a reply within two weeks.</p></div>}
           <button className="primary-button" type="button" onClick={onReview}>Review extracted details <ArrowRight size={16} /></button>
         </div>
       </section>
     )
   }
 
-  if (scenario === "B") {
+  if (false) {
     return (
       <section className="scenario-stage">
         <div className="scenario-card likely-found">
@@ -367,7 +383,7 @@ function DemoControl({
   onClose: () => void
 }) {
   if (!open) return null
-  const labels: Record<Scenario, string> = { A: "Exact", B: "Likely", D: "None" }
+  const labels: Record<Scenario, string> = { A: "Exact", D: "None" }
   return (
     <aside className="demo-control" aria-label="Demo control panel">
       <div className="demo-control-head">
@@ -375,7 +391,7 @@ function DemoControl({
         <IconButton label="Hide demo control" onClick={onClose}><X size={15} /></IconButton>
       </div>
       <div className="scenario-switch">
-        {(["A", "B", "D"] as Scenario[]).map((item) => (
+        {(["A", "D"] as Scenario[]).map((item) => (
           <button className={scenario === item ? "active" : ""} type="button" onClick={() => onScenario(item)} key={item}>
             <span>{item}</span><small>{labels[item]}</small>
           </button>
@@ -462,6 +478,7 @@ function PreparationChecklist() {
     "Confirm interim protection is still active",
     "Confirm instructions with the client",
   ]))
+  const [lawyerTasks, setLawyerTasks] = useState<string[]>([])
   const toggle = (item: string) => {
     setChecked((current) => {
       const next = new Set(current)
@@ -485,6 +502,8 @@ function PreparationChecklist() {
           ))}
         </div>
       ))}
+      {lawyerTasks.length > 0 && <div className="checklist-group lawyer-tasks"><strong>Lawyer tasks</strong>{lawyerTasks.map((task) => <label key={task}><input type="checkbox" checked={checked.has(task)} onChange={() => toggle(task)} /><span className="custom-check">{checked.has(task) && <Check size={12} />}</span><span contentEditable suppressContentEditableWarning>{task}</span></label>)}</div>}
+      <button className="add-lawyer-task" type="button" onClick={() => setLawyerTasks((tasks) => [...tasks, `Custom task ${tasks.length + 1}`])}><Plus size={14} /> Add task from lawyer side</button>
       <div className="checklist-progress">
         <div><span style={{ width: `${(checked.size / 8) * 100}%` }} /></div>
         <strong>{checked.size} of 8 completed</strong><span>· 1 item needs review</span>
@@ -532,6 +551,11 @@ function BriefEditor({
 }) {
   const scrollRef = useRef<HTMLDivElement>(null)
   const [activeSection, setActiveSection] = useState("hearing-header")
+  const [questions, setQuestions] = useState<[string, string][]>([
+    ["Why is interim protection required today?", "Because action is threatened before the pending application can be decided."],
+    ["Where is the threat shown?", "Notice dated 16 July, page 12."],
+    ["What is your alternative request?", "Continue the existing protection until the respondent’s reply is fully considered."],
+  ])
 
   useEffect(() => {
     const root = scrollRef.current
@@ -591,7 +615,7 @@ function BriefEditor({
                 <span className="header-verdict"><AlertCircle size={12} /> Partially complete</span>
                 <span className="version-chip">Version 3</span>
                 {hasPreviousBrief && <button className="previous-brief-button" type="button" onClick={onViewPreviousBrief}><History size={13} /> View previous brief</button>}
-                <button className="documents-button" type="button" onClick={onOpenDocuments}><FileText size={13} /> Documents</button>
+                <button className="documents-button" type="button" onClick={onOpenDocuments}><FileText size={13} /> View Courtroom Documents</button>
               </div>
             </div>
             <div className="hearing-meta-grid">
@@ -695,6 +719,13 @@ function BriefEditor({
               <div className="how-address"><strong>How to address it</strong><Editable><p>Explain that settlement discussions were ongoing during this period and attach the supporting communication.</p></Editable></div>
               <span className="review-chip">Response needs review</span>
             </div>
+            <div className="weak-point">
+              <div><ShieldAlert size={18} /><span>Weak point</span></div>
+              <h3>Original agreement is not on record</h3>
+              <Editable><p>The signed agreement has not yet been uploaded with the preparation materials.</p></Editable>
+              <div className="how-address"><strong>How to address it</strong><Editable><p>Obtain the executed copy from the client and attach it before the hearing.</p></Editable></div>
+              <span className="review-chip">Document required</span>
+            </div>
           </BriefSection>
 
           <BriefSection id="likely-questions" eyebrow="Courtroom rehearsal" title="Likely questions from the judge">
@@ -703,15 +734,20 @@ function BriefEditor({
                 ["Why is interim protection required today?", "Because action is threatened before the pending application can be decided."],
                 ["Where is the threat shown?", "Notice dated 16 July, page 12."],
                 ["What is your alternative request?", "Continue the existing protection until the respondent’s reply is fully considered."],
-              ].map(([question, answer]) => (
+              ...questions.slice(3)].map(([question, answer]) => (
                 <div className="question-item" key={question}><span>Q</span><div><strong>{question}</strong><Editable><p>{answer}</p></Editable></div></div>
               ))}
             </div>
-            <div className="question-actions"><button type="button">Edit answers</button><button type="button"><Plus size={14} /> Add question</button></div>
+            <div className="question-actions"><button type="button" onClick={() => setQuestions((items) => [...items, ["This is a question", "Here is the answer"]])}><Plus size={14} /> Add question</button></div>
           </BriefSection>
 
           <footer className="sources-footing">
             <strong>Sources</strong>
+            <div className="source-footing-list">
+              <div><span className="source-kind">Fact</span><p>Current position and today’s objective</p><button type="button">Open fact <ArrowRight size={13} /></button></div>
+              <div><span className="source-kind">Document</span><p>Order dated 18 July 2026 · page 2, paragraphs 3–4</p><button type="button">View document <Eye size={13} /></button></div>
+              <div><span className="source-kind">Case list</span><p>Interim-relief authorities · items 4–7</p><button type="button">Open case list <ArrowRight size={13} /></button></div>
+            </div>
             <span>Order dated 18 July 2026 · Respondent reply dated 24 July 2026 · Client instructions dated 29 July 2026</span>
           </footer>
         </article>

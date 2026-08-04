@@ -86,11 +86,11 @@ button { cursor: pointer; }
 .app-shell {
   min-height: 100vh;
   display: grid;
-  grid-template-columns: 256px minmax(0, 1fr);
-  transition: grid-template-columns 180ms ease;
+  grid-template-columns: 64px minmax(0, 1fr);
+  transition: grid-template-columns 140ms ease;
 }
 
-.app-shell.sidebar-collapsed { grid-template-columns: 64px minmax(0, 1fr); }
+.app-shell.sidebar-pinned { grid-template-columns: 320px minmax(0, 1fr); }
 
 .sidebar {
   min-width: 0;
@@ -167,14 +167,32 @@ button { cursor: pointer; }
 .status-unlinked { background: #fef3c7; color: #92400e; }
 .avatar { width: 29px; height: 29px; flex: 0 0 29px; display: grid; place-items: center; border-radius: 50%; background: #e4e4e7; color: #3f3f46; font-size: 10px; font-weight: 650; }
 
-.main-content { min-width: 0; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+.main-content {
+  min-width: 0;
+  height: calc(100vh - 16px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 8px;
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--background);
+}
+.app-shell.sidebar-pinned .main-content {
+  height: calc(100vh - 16px);
+  margin: 8px 8px 8px 0;
+  border: 1px solid var(--border);
+  border-left: 0;
+  border-radius: 0 calc(var(--radius) + 4px) calc(var(--radius) + 4px) 0;
+  background: var(--background);
+}
 .hearing-host { min-width: 0; min-height: 0; flex: 1; overflow: hidden; }
 .page-host { min-width: 0; min-height: 0; flex: 1; overflow: hidden; }
 .topbar {
   position: sticky;
   top: 0;
-  height: 58px;
-  flex: 0 0 58px;
+  height: 52px;
+  flex: 0 0 52px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -185,6 +203,13 @@ button { cursor: pointer; }
   z-index: 20;
 }
 .page-title { min-width: 0; max-width: 42%; height: 100%; display: flex; align-items: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 620; }
+.topbar.topbar-overview { height: 64px; flex: 0 0 64px; }
+.topbar.topbar-overview .page-title { max-width: 38%; }
+/* width uses % (of .topbar, its positioned ancestor) rather than vw — vw is pinned to the full
+   browser viewport and ignores how much the sidebar has narrowed the topbar, which let the search
+   box overflow its available space and overlap the matter name / header buttons when the sidebar
+   was pinned open. */
+.main-content.page-matter-overview .universal-search { position: absolute; left: 50%; width: min(280px, 24%); transform: translateX(-50%); }
 .page-title [data-slot="breadcrumb"] { height: 100%; display: flex; align-items: center; }
 .page-title [data-slot="breadcrumb-list"] { height: 100%; display: flex; flex-wrap: nowrap; align-items: center; gap: 7px; margin: 0; padding: 0; color: #8d664e; font-size: 12px; font-weight: 520; line-height: 1; }
 .page-title [data-slot="breadcrumb-item"], .page-title [data-slot="breadcrumb-separator"] { display: inline-flex; align-items: center; min-height: 20px; }
@@ -199,6 +224,14 @@ button { cursor: pointer; }
 .mode-tabs [data-slot="tabs-trigger"][data-active] { background: #fffdf9; color: #3d2c23; box-shadow: 0 1px 3px rgba(92,55,33,.12); }
 .top-actions { display: flex; align-items: center; gap: 10px; }
 .universal-search { width: 230px; height: 34px; display: flex; align-items: center; gap: 7px; border: 1px solid #e2cdbb; border-radius: 999px; padding: 0 11px; background: #fffaf5; color: #7d685b; }
+.main-content.page-home .universal-search {
+  position: absolute;
+  left: 50%;
+  width: min(420px, 38vw);
+  transform: translateX(-50%);
+}
+.main-content.page-home { overflow-y: auto; }
+.main-content.page-home .page-host { flex: 0 0 auto; overflow: visible; }
 .universal-search:focus-within { border-color: #c44f1a; background: #fffaf4; box-shadow: 0 0 0 2px #f3d8c6; }
 .universal-search input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: #27272a; font-size: 12px; }
 .universal-search input::placeholder { color: #9a9aa1; }

@@ -1302,6 +1302,44 @@ mark { padding: 0 2px; background: linear-gradient(transparent 48%, #e5ddbd 48%)
 .hearing-timeline .hearing-timeline-element.is-next .hearing-card {
   border-color: var(--primary);
 }
+.previous-preparation-action { margin-top: 16px; }
+.previous-preparation-button { min-height: 32px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d8d1c8; border-radius: 6px; padding: 0 10px; background: transparent; color: #6e665f; font-size: 11px; font-weight: 610; }
+.previous-preparation-button:hover { border-color: #c69b80; background: #fff8f2; color: var(--primary); }
+
+.found-order-document { width: min(520px, 100%); display: grid; grid-template-columns: 42px minmax(0, 1fr) 34px; align-items: center; gap: 11px; margin: 18px auto 0; padding: 11px 12px; border: 1px solid #ddd8d0; border-radius: 8px; background: #fffefa; text-align: left; }
+.found-order-file { width: 34px; height: 40px; display: grid; place-items: center; }
+.found-order-file .file-type-icon { width: 28px; height: 34px; }
+.found-order-document strong, .found-order-document span:not(.found-order-file) { display: block; }
+.found-order-document strong { overflow: hidden; color: #37403e; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.found-order-document div > span { margin-top: 3px; color: #7b817c; font-size: 11px; }
+.order-preview-icon { width: 32px; height: 32px; display: grid; place-items: center; border: 1px solid #d8d1c8; border-radius: 6px; background: #fff; color: #73675d; }
+.order-preview-icon:hover { border-color: var(--primary); color: var(--primary); }
+.found-order-preview { margin-inline: auto; }
+
+.add-lawyer-task { min-height: 34px; display: inline-flex; align-items: center; gap: 6px; margin-top: 14px; border: 1px dashed #cda987; border-radius: 6px; padding: 0 10px; background: #fffaf5; color: #98501f; font-size: 12px; font-weight: 650; }
+.add-lawyer-task:hover { border-style: solid; background: #fff3e8; }
+.lawyer-tasks { margin-top: 18px; }
+
+.weak-point + .weak-point { margin-top: 14px; }
+.sources-footing { display: block; padding: 22px 0 0; }
+.sources-footing > strong { display: block; color: #554b43; font-size: 12px; letter-spacing: .08em; }
+.sources-footing > span { display: none; }
+.source-footing-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 13px; }
+.source-footing-list > div { min-width: 0; padding: 12px; border: 1px solid #e1ddd6; border-radius: 7px; background: #fffefa; }
+.source-kind { display: block; color: #8a6b56; font-size: 10px; font-weight: 720; letter-spacing: .08em; text-transform: uppercase; }
+.source-footing-list p { min-height: 37px; margin: 5px 0 8px; color: #59615e; font-size: 12px; line-height: 1.45; }
+.source-footing-list button { display: inline-flex; align-items: center; gap: 5px; border: 0; padding: 0; background: transparent; color: var(--primary); font-size: 11px; font-weight: 680; }
+
+/* Readable, always-visible table of contents at desktop widths. */
+.contents-rail { width: 250px; padding: 54px 16px 30px 24px; }
+.editor-frame { grid-template-columns: 250px minmax(0, 1fr); }
+.contents-title { gap: 9px; margin: 0 8px 20px; }
+.contents-title span { font-size: 12px; }
+.contents-rail ol { padding-left: 12px; }
+.contents-rail ol::before { left: 23px; }
+.contents-rail button { min-height: 44px; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; }
+.toc-index { width: 25px; height: 25px; font-size: 11px; }
+.toc-label { font-size: 13px; line-height: 1.25; }
 .preparation-workspace.chronology-working .hearing-timeline .hearing-timeline-element.is-next .hearing-card {
   border-color: var(--primary);
   box-shadow: 0 12px 30px color-mix(in srgb, var(--primary) 13%, transparent);

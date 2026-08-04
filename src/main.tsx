@@ -9,7 +9,9 @@ import { Background, ReactFlow, useReactFlow } from "@xyflow/react"
 import "@xyflow/react/dist/style.css"
 import {
   AlertTriangle,
+  ArrowLeft,
   BookOpen,
+  CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -27,6 +29,8 @@ import {
   RotateCcw,
   Search,
   SendHorizontal,
+  SquarePen,
+  StickyNote,
   Upload,
   X,
   ZoomIn,
@@ -47,7 +51,6 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { HearingPreparationPage, type HearingPreparationPhase } from "./hearing-preparation"
 import { AppSidebar, type AskHistoryItem, type AskMode, type GlobalPage } from "./sidebar"
 import {
-  HomePage,
   MattersListPage,
   MatterDocsMatrixPage,
   MatterDocumentsPage,
@@ -58,12 +61,14 @@ import {
   MatterPageHeader,
   matterPageTitle,
 } from "./matter-pages"
+import { HomeDashboard } from "./home-dashboard"
 import { PlaybooksPage } from "./playbooks"
-import { getMatter, matters as workspaceMatters, type MatterPageKey } from "@/lib/workspace-data"
+import { getMatter, getMatterOverviewBrief, matters as workspaceMatters, type MatterPageKey } from "@/lib/workspace-data"
 import "./style.css"
 import "./sidebar.css"
 import "./playbooks.css"
 import "./matter-pages.css"
+import "./home-dashboard.css"
 import "./hearing-preparation.css"
 
 type Mode = "chat" | "draft"
@@ -762,7 +767,9 @@ function ChatSurface({
 
 function App() {
   const [mode, setMode] = useState<Mode>("chat")
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
+  const [pinnedSidebar, setPinnedSidebar] = useState<GlobalPage | null>(null)
+  const [sidebarExplicitlyCollapsed, setSidebarExplicitlyCollapsed] = useState(false)
+  const [sidebarPinnedByUser, setSidebarPinnedByUser] = useState(false)
   const [globalPage, setGlobalPage] = useState<GlobalPage>("home")
   const [selectedMatterId, setSelectedMatterId] = useState<string | null>(null)
   const [matterPageByMatter, setMatterPageByMatter] = useState<Record<string, MatterPageKey>>({})
@@ -772,24 +779,85 @@ function App() {
   const [searchQuery, setSearchQuery] = useState("")
   const [hearingPhase, setHearingPhase] = useState<HearingPreparationPhase>("timeline")
   const [hearingResetToken, setHearingResetToken] = useState(0)
+  const [selectedPlaybookId, setSelectedPlaybookId] = useState<string | null>(null)
+  const [playbookCreateToken, setPlaybookCreateToken] = useState(0)
 
   const currentMatter = getMatter(selectedMatterId)
   const matterPage: MatterPageKey = (selectedMatterId && matterPageByMatter[selectedMatterId]) || "overview"
+  const isMatterOverview = globalPage === "matters" && !!currentMatter && !mattersListForced && matterPage === "overview"
+  const overviewBrief = currentMatter ? getMatterOverviewBrief(currentMatter) : null
+  const createNewDraft = () => {
+    setMode("draft")
+    setSelectedHistory("")
+    setSession((value) => value + 1)
+    setGlobalPage("ask")
+  }
 
   const handleHearingPhaseChange = useCallback((phase: HearingPreparationPhase) => {
     setHearingPhase(phase)
-    if (phase === "brief") setSidebarCollapsed(true)
   }, [])
 
   const selectMatter = (id: string) => {
     setSelectedMatterId(id)
     setGlobalPage("matters")
+    if (!sidebarExplicitlyCollapsed) setPinnedSidebar("matters")
     setMattersListForced(false)
     setMatterPageByMatter((current) => ({ ...current, [id]: "overview" }))
   }
 
+  const openHearing = (id: string) => {
+    setSelectedMatterId(id)
+    setGlobalPage("matters")
+    if (!sidebarExplicitlyCollapsed) setPinnedSidebar("matters")
+    setMattersListForced(false)
+    setMatterPageByMatter((current) => ({ ...current, [id]: "hearing-prep" }))
+  }
+
+  const showAllMatters = () => {
+    setMattersListForced(true)
+    setGlobalPage("matters")
+    if (!sidebarExplicitlyCollapsed && selectedMatterId) setPinnedSidebar("matters")
+  }
+
+  const switchMatter = (id: string) => {
+    setSelectedMatterId(id)
+    setGlobalPage("matters")
+    if (!sidebarExplicitlyCollapsed) setPinnedSidebar("matters")
+    setMattersListForced(false)
+    setMatterPageByMatter((current) => ({ ...current, [id]: current[id] ?? matterPage }))
+  }
+
+  const handleGlobalItemClick = (page: GlobalPage) => {
+    setGlobalPage(page)
+    if (sidebarExplicitlyCollapsed && page === "ask") {
+      setPinnedSidebar("ask")
+      setSidebarExplicitlyCollapsed(false)
+      return
+    }
+    if (!sidebarExplicitlyCollapsed) {
+      const shouldPin = sidebarPinnedByUser || page === "ask" || (page === "matters" && !!selectedMatterId)
+      setPinnedSidebar(shouldPin ? page : null)
+    }
+    if (page === "matters") setMattersListForced(!selectedMatterId)
+  }
+
+  const togglePinnedSidebar = () => {
+    if (pinnedSidebar) {
+      setPinnedSidebar(null)
+      setSidebarExplicitlyCollapsed(true)
+      setSidebarPinnedByUser(false)
+      return
+    }
+    setPinnedSidebar(globalPage)
+    setSidebarExplicitlyCollapsed(false)
+    setSidebarPinnedByUser(true)
+  }
+
   const changeMatterPage = (page: MatterPageKey) => {
     if (!selectedMatterId) return
+    setGlobalPage("matters")
+    setMattersListForced(false)
+    if (!sidebarExplicitlyCollapsed) setPinnedSidebar("matters")
     setMatterPageByMatter((current) => ({ ...current, [selectedMatterId]: page }))
   }
 
@@ -817,13 +885,13 @@ function App() {
 
   const renderMain = () => {
     if (globalPage === "home") {
-      return <HomePage onSelectMatter={selectMatter} onGoToAsk={() => setGlobalPage("ask")} onGoToMatters={() => setGlobalPage("matters")} />
+      return <HomeDashboard onSelectMatter={selectMatter} onOpenHearing={openHearing} onGoToAsk={() => setGlobalPage("ask")} onGoToMatters={() => setGlobalPage("matters")} />
     }
     if (globalPage === "ask") {
       return <ChatSurface key={`${mode}-${selectedHistory}-${session}-${selectedMatterId ?? "none"}`} mode={mode} initialMessages={initialMessages} defaultMatter={currentMatter?.name} />
     }
     if (globalPage === "playbooks") {
-      return <PlaybooksPage />
+      return <PlaybooksPage selectedPlaybookId={selectedPlaybookId} createRequestToken={playbookCreateToken} />
     }
     if (!currentMatter || mattersListForced) {
       return <MattersListPage onSelectMatter={selectMatter} />
@@ -844,34 +912,62 @@ function App() {
           />
         </div>
       )
-      default: return <MatterOverviewPage matter={currentMatter} onNavigate={changeMatterPage} />
+      default: return (
+        <MatterOverviewPage
+          matter={currentMatter}
+          onNavigate={changeMatterPage}
+          onOpenPlaybooks={() => setGlobalPage("playbooks")}
+        />
+      )
     }
   }
 
   const isChatOrHearing = globalPage === "ask" || (globalPage === "matters" && matterPage === "hearing-prep" && !!currentMatter)
 
   return (
-    <div className={`app-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+    <div className={`app-shell ${pinnedSidebar ? "sidebar-pinned" : ""}`}>
       <AppSidebar
-        collapsed={sidebarCollapsed}
-        onToggleCollapsed={() => setSidebarCollapsed((value) => !value)}
+        pinnedPage={pinnedSidebar}
         globalPage={globalPage}
-        onGlobalPageChange={(page) => { setGlobalPage(page); setMattersListForced(page === "matters") }}
+        onGlobalItemClick={handleGlobalItemClick}
         selectedMatterId={selectedMatterId}
         onSelectMatter={selectMatter}
+        onSwitchMatter={switchMatter}
+        onCreateMatter={() => { setSelectedMatterId(null); setMattersListForced(true); setGlobalPage("matters"); if (!sidebarExplicitlyCollapsed) setPinnedSidebar(sidebarPinnedByUser ? "matters" : null) }}
+        onShowAllMatters={showAllMatters}
         matterPage={matterPage}
         onMatterPageChange={changeMatterPage}
         askMode={mode as AskMode}
         askHistory={searchedHistory}
         selectedHistoryId={selectedHistory}
-        onSelectHistory={setSelectedHistory}
-        onNewConversation={newConversation}
+        onSelectHistory={(id) => { setSelectedHistory(id); setGlobalPage("ask"); if (!sidebarExplicitlyCollapsed) setPinnedSidebar("ask") }}
+        onNewConversation={() => { newConversation(); setGlobalPage("ask"); if (!sidebarExplicitlyCollapsed) setPinnedSidebar("ask") }}
+        selectedPlaybookId={selectedPlaybookId}
+        onSelectPlaybook={(id) => { setSelectedPlaybookId(id); setGlobalPage("playbooks"); if (!sidebarExplicitlyCollapsed) setPinnedSidebar(sidebarPinnedByUser ? "playbooks" : null) }}
+        onCreatePlaybook={() => { setGlobalPage("playbooks"); if (!sidebarExplicitlyCollapsed) setPinnedSidebar(sidebarPinnedByUser ? "playbooks" : null); setPlaybookCreateToken((value) => value + 1) }}
+        onTogglePinned={togglePinnedSidebar}
       />
 
-      <main className="main-content">
-        <header className="topbar">
+      <main className={`main-content page-${globalPage} ${isMatterOverview ? "page-matter-overview" : ""}`}>
+        <header className={`topbar ${isMatterOverview ? "topbar-overview" : ""}`}>
           <div className="page-title">
-            {globalPage === "matters" && currentMatter ? (
+            {isMatterOverview && currentMatter && overviewBrief ? (
+              <section className="mov-identity">
+                <button className="mov-back-button" onClick={showAllMatters} aria-label="Back to all matters">
+                  <ArrowLeft size={16} />
+                </button>
+                <div className="mov-identity-text">
+                  <span className="mov-identity-name"><h1>{currentMatter.name}</h1></span>
+                  <p className="mov-identity-meta">
+                    <span className="mov-case-no">{currentMatter.caseNumber}</span>
+                    <span className="mov-dot">·</span>
+                    <span>{currentMatter.court}</span>
+                    <span className="mov-dot">·</span>
+                    <span>{overviewBrief.presidingAuthority}</span>
+                  </p>
+                </div>
+              </section>
+            ) : globalPage === "matters" && currentMatter ? (
               <MatterPageHeader
                 matter={currentMatter}
                 pageLabel={matterPageTitle(matterPage)}
@@ -881,7 +977,7 @@ function App() {
               />
             ) : globalPage === "ask" ? (
               selectedItem?.title ?? (mode === "draft" ? "New Draft" : "New Chat")
-            ) : globalPage === "home" ? "Home" : globalPage === "matters" ? "Matters" : "Playbooks"}
+            ) : globalPage === "home" ? null : globalPage === "matters" ? "Matters" : "Playbooks"}
           </div>
           {globalPage === "ask" && <Tabs value={mode} onValueChange={changeMode} className="mode-tabs">
               <TabsList>
@@ -890,6 +986,21 @@ function App() {
               </TabsList>
             </Tabs>}
           <div className="top-actions">
+            {isMatterOverview && currentMatter && (
+              <>
+                <button className="mov-upload-button" onClick={() => changeMatterPage("documents")}><Upload size={15} /> Upload document</button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger render={<button className="mov-new-button" />}>
+                    <Plus size={15} /> Create new <ChevronDown size={13} />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="bottom" align="end" sideOffset={8} className="w-56">
+                    <DropdownMenuItem onClick={createNewDraft}><SquarePen size={15} /> Create new draft</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => changeMatterPage("hearing-prep")}><CalendarDays size={15} /> Create new hearing brief</DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => changeMatterPage("notes")}><StickyNote size={15} /> Create new note</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </>
+            )}
             <label className="universal-search">
               <Search size={16} />
               <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder="Search anything..." aria-label="Universal search" />
