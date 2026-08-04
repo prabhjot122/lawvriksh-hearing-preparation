@@ -492,6 +492,8 @@
 .playbook-feature .pbf-hbtn:active { transform: translateY(1px); }
 .playbook-feature .pbf-hbtn-primary { background: linear-gradient(160deg, var(--orange-hi), var(--orange-dk)); color: #fff; border-color: transparent; box-shadow: 0 6px 16px -6px rgba(169,76,0,.55); }
 .playbook-feature .pbf-hbtn-primary:hover { color: #fff; filter: brightness(1.05); }
+.playbook-feature .pbf-hbtn-secondary { border-color: var(--orange); color: var(--orange-dk); background: var(--paper); }
+.playbook-feature .pbf-hbtn-secondary:hover { border-color: var(--orange-dk); background: var(--orange-tint); color: var(--orange-dk); }
 .playbook-feature .pbf-hbtn:disabled { opacity: .45; cursor: not-allowed; filter: none; }
 
 .playbook-feature .pbf-editor-body { display: flex; align-items: flex-start; }
@@ -581,6 +583,7 @@
   padding: 2px 4px; border-radius: 6px;
   transition: border-color .15s, background .15s;
 }
+.playbook-feature textarea.pbf-rule-instruction-input { min-height: calc(1.5em + 4px); resize: vertical; field-sizing: content; overflow-wrap: anywhere; }
 .playbook-feature .pbf-rule-instruction-input:hover { background: var(--cream); }
 .playbook-feature .pbf-rule-instruction-input:focus { border-color: var(--orange); background: var(--paper); box-shadow: 0 0 0 3px var(--orange-tint); }
 .playbook-feature .pbf-rule-conflict-banner { display: flex; align-items: flex-start; gap: 8px; font-size: 12.5px; color: var(--red); background: var(--red-tint); border-radius: 9px; padding: 9px 11px; margin-bottom: 10px; line-height: 1.5; }
@@ -646,16 +649,16 @@
 .playbook-feature .pbf-rule-card { position: relative; }
 .playbook-feature .pbf-rule-delete-btn {
   position: absolute; top: 10px; right: 10px; z-index: 5;
-  width: 26px; height: 26px; border-radius: 7px; border: 1px solid var(--line);
-  background: var(--paper); color: var(--ink-faint);
+  width: 26px; height: 26px; border: 0; border-radius: 0;
+  background: transparent; color: color-mix(in srgb, var(--red) 58%, var(--paper));
   display: flex; align-items: center; justify-content: center;
   opacity: 0; transform: translateY(-2px);
   transition: opacity .15s var(--ease), transform .15s var(--ease), color .15s, border-color .15s, background .15s;
 }
-.playbook-feature .pbf-rule-delete-btn svg { width: 13px; height: 13px; }
+.playbook-feature .pbf-rule-delete-btn svg { width: 17px; height: 17px; }
 .playbook-feature .pbf-rule-card:hover .pbf-rule-delete-btn,
 .playbook-feature .pbf-rule-delete-btn:focus-visible { opacity: 1; transform: translateY(0); }
-.playbook-feature .pbf-rule-delete-btn:hover { color: var(--red); border-color: var(--red); background: var(--red-tint); }
+.playbook-feature .pbf-rule-delete-btn:hover { color: var(--red); background: transparent; }
 
 .playbook-feature .pbf-insert-rule-btn {
   position: absolute; top: -13px; left: 50%; transform: translate(-50%, -4px);
@@ -1087,4 +1090,3 @@
 .playbook-feature .pbf-dcc-profile {
   display: block; font-size: 11px; color: var(--ink-faint); margin-top: 3px; line-height: 1.4;
 }
-

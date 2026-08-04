@@ -2,22 +2,28 @@ import { useState } from "react"
 import {
   AlertTriangle,
   ArrowRight,
+  ArrowUpRight,
+  Briefcase,
+  CalendarDays,
   Check,
-  CheckCircle2,
   ChevronDown,
+  ClipboardCheck,
   FileText,
   FolderKanban,
   GitCompare,
   Plus,
+  Scale,
   Search,
   ShieldCheck,
   Sparkles,
   SquarePen,
   StickyNote,
+  User,
 } from "lucide-react"
 
 import { MatterSwitcher } from "@/sidebar"
 import {
+  getMatterOverviewBrief,
   getRecentMatters,
   matterDocuments,
   matterDrafts,
@@ -148,41 +154,127 @@ export function MattersListPage({ onSelectMatter }: { onSelectMatter: (id: strin
   )
 }
 
-export function MatterOverviewPage({ matter, onNavigate }: { matter: Matter; onNavigate: (page: MatterPageKey) => void }) {
-  return (
-    <div className="matter-page overview-page">
-      <section className="overview-facts">
-        <div><span>Court</span><strong>{matter.court}</strong></div>
-        <div><span>Stage</span><strong>{matter.stage}</strong></div>
-        <div><span>Practice area</span><strong>{matter.practiceArea}</strong></div>
-        <div><span>Last activity</span><strong>{matter.lastActivity}</strong></div>
-      </section>
+export function MatterOverviewPage({
+  matter,
+  onNavigate,
+  onOpenPlaybooks,
+}: {
+  matter: Matter
+  onNavigate: (page: MatterPageKey) => void
+  onOpenPlaybooks?: () => void
+}) {
+  const brief = getMatterOverviewBrief(matter)
 
-      <section className="overview-section">
-        <h2>Jump to</h2>
-        <div className="overview-links">
-          {matterNavGroups.flatMap((group) => group.items).map((item) => {
-            const Icon = item.icon
-            const count = item.counterKey ? matter.attention[item.counterKey] : 0
-            return (
-              <button className="overview-link-card" key={item.key} onClick={() => onNavigate(item.key)}>
-                <Icon size={17} />
-                <span>{item.label}</span>
-                {!!count && <i className="nav-counter">{count}</i>}
-              </button>
-            )
-          })}
+  const workItem = matterNavGroups.flatMap((group) => group.items).find((item) => item.key === brief.continueWork.target)
+  const WorkIcon = workItem?.icon ?? CalendarDays
+
+  return (
+    <div className="overview-scroll">
+    <div className="matter-page overview-page">
+      <section className="mov-ribbon">
+        <div className="mov-ribbon-facts">
+          <div className="mov-fact">
+            <span>Stage</span>
+            <strong>{brief.snapshot.stage}</strong>
+          </div>
+          <i className="mov-fact-sep" />
+          <div className="mov-fact">
+            <span>Next hearing</span>
+            <strong>{brief.snapshot.nextHearingDate}<small> · {brief.snapshot.nextHearingCourt}</small></strong>
+          </div>
+        </div>
+        <div className="mov-ribbon-status">
+          <span className={`mov-status-chip tone-${brief.snapshot.readinessTone}`}>
+            <ClipboardCheck size={14} />
+            <span><b>{brief.snapshot.readiness}</b><small>{brief.snapshot.readinessNote}</small></span>
+          </span>
+          <span className={`mov-status-chip tone-${brief.snapshot.blockerTone}`}>
+            <AlertTriangle size={14} />
+            <span><b>{brief.snapshot.blocker}</b><small>{brief.snapshot.blockerNote}</small></span>
+          </span>
         </div>
       </section>
 
-      <section className="overview-section">
-        <h2>Recent activity</h2>
-        <ul className="overview-activity">
-          <li><CheckCircle2 size={14} /><span>Respondent's reply reviewed and linked to the matter.</span><small>Today</small></li>
-          <li><FileText size={14} /><span>Client instruction note uploaded.</span><small>Yesterday</small></li>
-          <li><SquarePen size={14} /><span>Draft reply to legal notice updated.</span><small>2 days ago</small></li>
-        </ul>
+      <section className="mov-card mov-continue-card" title={brief.continueWork.lastActivity}>
+        <span className="mov-resume-medallion"><WorkIcon size={17} /></span>
+        <div className="mov-resume-text">
+          <strong className="mov-resume-title">{brief.continueWork.title}</strong>
+          <span className="mov-resume-context">{brief.continueWork.context}</span>
+        </div>
+        <button className="mov-resume-cta" onClick={() => onNavigate(brief.continueWork.target)}>
+          Resume {workItem?.label ?? "Hearing Prep"} <ArrowRight size={13} />
+        </button>
       </section>
+
+      <section className="mov-grid">
+        <article className="mov-card mov-position">
+          <h2 className="mov-position-heading">Current position</h2>
+          <p className="mov-position-lead">{brief.position.paragraph}</p>
+          <div className="mov-fact-list">
+            <div className="mov-fact-row">
+              <span className="mov-fact-icon"><User size={15} /></span>
+              <span className="mov-fact-label">Side represented</span>
+              <strong className="mov-fact-value">{brief.position.side}</strong>
+            </div>
+            <div className="mov-fact-row">
+              <span className="mov-fact-icon"><FileText size={15} /></span>
+              <span className="mov-fact-label">Relief sought</span>
+              <strong className="mov-fact-value">{brief.position.relief}</strong>
+            </div>
+            <div className="mov-fact-row">
+              <span className="mov-fact-icon"><Scale size={15} /></span>
+              <span className="mov-fact-label">Core issue</span>
+              <strong className="mov-fact-value">{brief.position.coreIssue}</strong>
+            </div>
+            <div className="mov-fact-row">
+              <span className="mov-fact-icon"><Briefcase size={15} /></span>
+              <span className="mov-fact-label">Practice area</span>
+              <strong className="mov-fact-value">{matter.practiceArea}</strong>
+            </div>
+          </div>
+          <div className="mov-card-footer">
+            <button className="mov-textlink" type="button">View full case details <ArrowRight size={13} /></button>
+          </div>
+        </article>
+
+        <div className="mov-col mov-aside-col">
+          <article className="mov-card mov-progression-card">
+            <h2>Case progression</h2>
+            <div className="mov-htl">
+              <span className="mov-htl-track" />
+              {brief.progression.map((stage) => (
+                <div className={`mov-htl-item ${stage.label === "Current" ? "is-current" : ""}`} key={stage.label}>
+                  <span className="mov-htl-dotrow"><span className="mov-htl-dot" /></span>
+                  <span className="mov-htl-label">{stage.label}</span>
+                  <strong className="mov-htl-date">{stage.date}</strong>
+                  <p className="mov-htl-desc">{stage.description}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mov-card-footer">
+              <button className="mov-textlink" type="button">View full chronology <ArrowRight size={13} /></button>
+            </div>
+          </article>
+
+          <article className="mov-card mov-playbooks-card">
+            <h2>Connected playbooks</h2>
+            <div className="mov-pb-list">
+              {brief.playbooks.map((pb) => (
+                <button className="mov-pb-row" key={pb.name} onClick={onOpenPlaybooks}>
+                  <span className="mov-pb-dot" aria-label={pb.status} />
+                  <span className="mov-pb-text"><strong>{pb.name}</strong><small>{pb.info}</small></span>
+                  <span className="mov-pb-arrow"><ArrowUpRight size={13} /></span>
+                </button>
+              ))}
+            </div>
+            <div className="mov-card-footer mov-playbooks-footer">
+              <span>{brief.playbooks.length} playbooks applied to this matter</span>
+              <button className="mov-textlink" onClick={onOpenPlaybooks}>Manage playbooks <ArrowRight size={13} /></button>
+            </div>
+          </article>
+        </div>
+      </section>
+    </div>
     </div>
   )
 }

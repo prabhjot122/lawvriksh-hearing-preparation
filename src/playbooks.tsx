@@ -6,6 +6,7 @@
 
 import { Fragment, useCallback, useEffect, useReducer, useRef, useState } from "react"
 import type { ReactNode } from "react"
+import { IconTrash } from "@tabler/icons-react"
 
 import {
   CHAMBER_PLAYBOOKS,
@@ -463,6 +464,7 @@ function LiveInput({
   autoFocus,
   selectOnFocus,
   externalValue,
+  multiline,
 }: {
   value: string
   onCommit?: (v: string) => void
@@ -474,10 +476,27 @@ function LiveInput({
   autoFocus?: boolean
   selectOnFocus?: boolean
   externalValue?: string | null
+  multiline?: boolean
 }) {
   const [local, setLocal] = useState(value)
   useEffect(() => { setLocal(value) }, [value])
   useEffect(() => { if (externalValue != null) setLocal(externalValue) }, [externalValue])
+  if (multiline) return (
+    <textarea
+      className={className}
+      value={local}
+      placeholder={placeholder}
+      readOnly={readOnly}
+      aria-label={ariaLabel}
+      autoFocus={autoFocus}
+      autoComplete="off"
+      rows={1}
+      onFocus={(e) => { if (selectOnFocus) e.target.select() }}
+      onChange={(e) => setLocal(e.target.value)}
+      onBlur={() => onCommit?.(local)}
+      onKeyDown={(e) => { if (e.key === "Enter" && onEnter) { e.preventDefault(); onEnter(local) } }}
+    />
+  )
   return (
     <input
       type="text"
@@ -778,7 +797,7 @@ function ImportModal({
 /* Root feature component                                                  */
 /* ---------------------------------------------------------------------- */
 
-export function PlaybooksPage() {
+export function PlaybooksPage({ selectedPlaybookId, createRequestToken = 0 }: { selectedPlaybookId?: string | null; createRequestToken?: number }) {
   const [, forceRender] = useReducer((x: number) => x + 1, 0)
   const render = useCallback(() => forceRender(), [])
 
@@ -850,6 +869,19 @@ export function PlaybooksPage() {
     render()
   }
 
+  useEffect(() => {
+    if (selectedPlaybookId && selectedPlaybookId !== st.currentPlaybookId) openEditor(selectedPlaybookId)
+  }, [selectedPlaybookId])
+
+  const previousCreateRequest = useRef(createRequestToken)
+  useEffect(() => {
+    if (createRequestToken !== previousCreateRequest.current) {
+      previousCreateRequest.current = createRequestToken
+      st.createModalFromComposerRaw = null
+      setCreateOpen(true)
+    }
+  }, [createRequestToken])
+
   const goHome = () => {
     st.reviewQueue = { items: [], index: 0 }
     st.view = "home"
@@ -869,9 +901,7 @@ export function PlaybooksPage() {
     flashSaving()
     window.setTimeout(() => {
       autoStructure(block, pb)
-      block.state = "review"
-      render()
-      flashSaving()
+      acceptRule(block.id)
     }, 700)
   }
 
@@ -1909,22 +1939,14 @@ export function PlaybooksPage() {
 
     return (
       <div className="pbf-rule-card">
-        {!isReview && (
-          <button type="button" className="pbf-rule-delete-btn" title="Remove this rule" aria-label="Remove this rule"
-            onClick={removeThisBlock}><IconClose /></button>
-        )}
-        {isReview && (
-          <div className="pbf-rule-banner">
-            <span>Does this look right?</span>
-            <button className="pbf-rb-btn pbf-rb-accept" type="button" onClick={() => acceptRule(block.id)}>Looks good</button>
-          </div>
-        )}
+        <button type="button" className="pbf-rule-delete-btn" title="Remove this rule" aria-label="Remove this rule"
+          onClick={removeThisBlock}><IconTrash size={17} stroke={1.8} /></button>
         {block.conflict && (
           <div className="pbf-rule-conflict-banner"><IconWarnTriangle />{block.conflict.note}</div>
         )}
         <div className="pbf-rule-instruction">
           {block.protectedRule && <IconLock />}
-          <LiveInput className="pbf-rule-instruction-input" value={block.raw} ariaLabel="Rule text"
+          <LiveInput className="pbf-rule-instruction-input" value={block.raw} ariaLabel="Rule text" multiline
             onCommit={(v) => {
               if (!v.trim()) return
               block.raw = v.trim(); block.lastModifiedDaysAgo = 0
@@ -2025,10 +2047,8 @@ export function PlaybooksPage() {
         onDragOver={(e) => { e.preventDefault(); setDragOverId(block.id) }}
         onDragLeave={() => setDragOverId(null)}
         onDrop={(e) => { e.preventDefault(); onDrop(block.id) }}>
-        {block.state !== "empty" && (
-          <button type="button" className="pbf-insert-rule-btn" title="Insert a rule here" aria-label="Insert a rule here"
-            onClick={() => insertEmptyBefore(block.id)}><IconPlus /></button>
-        )}
+        <button type="button" className="pbf-insert-rule-btn" title="Insert a rule here" aria-label="Insert a rule here"
+          onClick={() => insertEmptyBefore(block.id)}><IconPlus /></button>
         <div className="pbf-block-row">
           {DragHandle({ id: block.id })}
           <div className="pbf-block-main">
@@ -2053,6 +2073,13 @@ export function PlaybooksPage() {
     const pb = currentPlaybook()
     if (!pb) return null
     const flagged = pb.blocks.filter((b): b is InstructionBlock => isInstruction(b) && b.state === "confirmed" && (!!b.conflict || b.applyTo === "Select manually"))
+    const hasRules = ruleCount(pb) > 0
+
+    const requestPublish = () => {
+      if (!hasRules) return
+      if (missingProfileFields(pb.profile).length) { setCheckpointOpen(true); return }
+      setReviewOpen(true)
+    }
 
     /* Replaces the old "Save" action — every edit already saves itself, so
        the primary header button instead opens a fresh rule at the bottom
@@ -2149,13 +2176,9 @@ export function PlaybooksPage() {
               <span>{saving ? "Saving…" : "All changes saved"}</span>
             </div>
             <div className="pbf-header-actions">
-              <button className="pbf-hbtn" type="button" onClick={() => {
-                /* §3A — one profile checkpoint, before the simulation runs. */
-                if (missingProfileFields(pb.profile).length) { setCheckpointOpen(true); return }
-                setReviewOpen(true)
-              }}>Review Playbook{missingProfileFields(pb.profile).length ? <span className="pbf-hbtn-dot" /> : null}</button>
               <button className="pbf-hbtn" type="button" onClick={() => setImportOpen(true)}>Import Rules</button>
-              <button className="pbf-hbtn pbf-hbtn-primary" type="button" onClick={addRuleAtEnd}><IconPlus />Add rule</button>
+              <button className="pbf-hbtn pbf-hbtn-secondary" type="button" onClick={addRuleAtEnd}><IconPlus />Add rule</button>
+              <button className="pbf-hbtn pbf-hbtn-primary" type="button" disabled={!hasRules} title={hasRules ? "Review and publish Playbook" : "Add a rule before publishing"} onClick={requestPublish}>Publish</button>
             </div>
           </div>
 

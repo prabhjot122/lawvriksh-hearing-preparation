@@ -95,21 +95,133 @@ button.matters-table-row:hover { background: #fdf6ee; }
 /* Shared matter subpage tone tokens */
 .matter-page { --tone-green: var(--primary); --tone-green-pale: color-mix(in srgb, var(--primary) 10%, var(--background)); --tone-amber: #9a6628; --tone-amber-pale: #f7edda; --tone-red: #a5483f; --tone-red-pale: #f8e6e3; }
 
-/* Overview */
-.overview-facts { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
-.overview-facts > div { padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); }
-.overview-facts span { display: block; color: #8d7565; font-size: 10px; font-weight: 620; letter-spacing: .04em; text-transform: uppercase; }
-.overview-facts strong { display: block; margin-top: 4px; color: #2b211a; font-size: 13px; font-weight: 610; }
-.overview-section { margin-top: 26px; }
-.overview-section h2 { margin: 0 0 12px; color: #2b211a; font-size: 14px; font-weight: 630; }
-.overview-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.overview-link-card { display: flex; align-items: center; gap: 8px; min-height: 48px; border: 1px solid var(--border); border-radius: 10px; padding: 0 13px; background: var(--card); color: #4b3428; font-size: 12.5px; font-weight: 570; }
-.overview-link-card:hover { border-color: #d88a65; background: #f5e5d7; color: #8d3515; }
-.overview-activity { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.overview-activity li { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 0 4px; border-radius: 8px; color: #4b3428; font-size: 12.5px; }
-.overview-activity li:hover { background: #f8eee3; }
-.overview-activity li svg { flex: 0 0 auto; color: #a34c27; }
-.overview-activity li small { margin-left: auto; color: #8d7565; font-size: 10.5px; }
+/* Overview — matter briefing.
+   .overview-page uses a hard height:100% (not min-height) so it is a genuinely definite-height flex
+   container — only then does flex:1 on .mov-grid actually cap it to "whatever space remains" instead
+   of being a no-op inside an intrinsically-sized (height:auto) box. Position and the playbooks list
+   are the two pieces that scroll internally if content ever exceeds that capped space, so the page
+   itself never needs to. */
+.overview-scroll { width: 100%; height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.matter-page.overview-page { display: flex; flex-direction: column; width: min(1180px, calc(100% - 48px)); margin: 0 auto; height: 100%; padding: 14px 0 14px; }
+
+/* Identity block — rendered inside the topbar for the overview page */
+.mov-identity { display: flex; align-items: center; gap: 9px; min-width: 0; height: 100%; }
+.mov-identity-text { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.mov-identity-name { display: flex; align-items: center; }
+.mov-back-button { width: 26px; height: 26px; flex: 0 0 26px; display: grid; place-items: center; border: 0; border-radius: 7px; background: transparent; color: #8d664e; }
+.mov-back-button:hover { background: #f5e5d7; color: #8d3515; }
+.mov-identity-name h1 { margin: 0; overflow: hidden; color: #2b211a; font-family: var(--font-geist); font-size: 16.5px; font-weight: 660; line-height: 1.15; letter-spacing: -.1px; text-overflow: ellipsis; white-space: nowrap; }
+.mov-identity-meta { margin: 0; display: flex; flex-wrap: nowrap; align-items: center; gap: 6px; overflow: hidden; color: #8d7565; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; }
+.mov-case-no { color: #a34c27; font-family: var(--font-geist-mono); font-size: 10.5px; }
+.mov-dot { color: #cbb49e; }
+/* Header actions — hierarchy: Create new (primary) > Upload document (secondary) */
+.mov-new-button { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; height: 34px; border: 1px solid var(--primary); border-radius: 999px; padding: 0 15px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 620; white-space: nowrap; box-shadow: 0 6px 16px color-mix(in srgb, var(--primary) 22%, transparent); }
+.mov-new-button:hover { background: color-mix(in srgb, var(--primary), #000 10%); }
+.mov-upload-button { flex: 0 0 auto; height: 34px; display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 0 14px; background: #fffaf4; color: #4b3428; font-size: 12px; font-weight: 610; white-space: nowrap; }
+.mov-upload-button:hover { border-color: #d88a65; background: #f5e5d7; color: #8d3515; }
+
+/* Status ribbon — quiet context on the left, tone-tinted attention chips on the right */
+.mov-ribbon { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 2px 2px 13px; border-bottom: 1px solid var(--border); }
+.mov-ribbon-facts { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.mov-fact { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mov-fact > span { color: #a1876f; font-size: 9.5px; font-weight: 660; letter-spacing: .07em; text-transform: uppercase; }
+.mov-fact > strong { overflow: hidden; color: #2b211a; font-size: 13px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mov-fact small { color: #8d7565; font-size: 11px; font-weight: 480; }
+.mov-fact-sep { flex: 0 0 auto; width: 1px; height: 28px; background: var(--border); }
+.mov-ribbon-status { display: flex; gap: 8px; min-width: 0; }
+.mov-status-chip { display: flex; align-items: center; gap: 8px; min-width: 0; border: 1px solid; border-radius: 10px; padding: 6px 11px; }
+.mov-status-chip svg { flex: 0 0 auto; }
+.mov-status-chip > span { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.mov-status-chip b { overflow: hidden; font-size: 11.5px; font-weight: 650; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.mov-status-chip small { overflow: hidden; font-size: 9.5px; opacity: .78; text-overflow: ellipsis; white-space: nowrap; }
+.mov-status-chip.tone-amber { background: #fdf1d9; border-color: #eed9a5; color: #7a4a08; }
+.mov-status-chip.tone-red { background: #fdeae7; border-color: #f2c4bc; color: #8c1f14; }
+.mov-status-chip.tone-green { background: #e8f3ea; border-color: #c5dfca; color: #356544; }
+
+/* Continue-work — a compact two-line strip (title + context), still far shorter than a hero card.
+   No workspace-label eyebrow — the medallion icon already carries that signal. */
+.mov-card.mov-continue-card { flex-direction: row; align-items: center; gap: 13px; margin-top: 14px; padding: 11px 16px; }
+.mov-resume-medallion { width: 34px; height: 34px; flex: 0 0 34px; display: grid; place-items: center; border-radius: 10px; background: var(--muted); color: var(--primary); }
+.mov-resume-text { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.mov-resume-title { overflow: hidden; color: #2b211a; font-size: 14px; font-weight: 630; line-height: 1.3; letter-spacing: -.1px; text-overflow: ellipsis; white-space: nowrap; }
+.mov-resume-context { overflow: hidden; color: #8d7565; font-size: 11px; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.mov-resume-cta { flex: 0 0 auto; height: 30px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 8px; padding: 0 13px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 620; white-space: nowrap; transition: background 160ms ease; }
+.mov-resume-cta:hover { background: #ad3f11; }
+.mov-resume-cta svg { transition: transform 180ms ease; }
+.mov-resume-cta:hover svg { transform: translateX(3px); }
+
+/* Briefing grid — capped to whatever vertical space remains on screen (flex:1 inside the flex-column
+   page), so the page itself never scrolls. Both columns stretch to that shared, capped height;
+   Connected playbooks' row list is the one thing that scrolls internally if it doesn't fit. */
+.mov-grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 26px; margin-top: 16px; flex: 1; min-height: 0; }
+.mov-card { display: flex; flex-direction: column; min-width: 0; padding: 15px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.mov-card h2 { margin: 0 0 9px; color: #2b211a; font-size: 13.5px; font-weight: 640; }
+.mov-card-footer { margin-top: 12px; padding-top: 10px; border-top: 1px solid #f0ded0; }
+
+/* Position must be allowed to shrink below its own natural content and scroll internally as a
+   last resort — otherwise it becomes a hard floor that the grid (and the whole page) can't shrink
+   below on shorter viewports, forcing the outer page to scroll instead of staying on one screen. */
+.mov-position { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.mov-position .mov-card-footer { margin-top: auto; }
+.mov-col.mov-aside-col { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; }
+.mov-col.mov-aside-col > .mov-progression-card { flex: 0 0 auto; }
+.mov-col.mov-aside-col > .mov-playbooks-card { flex: 1; min-height: 0; }
+
+/* Current position — enlarged heading; facts as a scannable vertical list (icon, label, value) */
+.mov-position-heading { margin: 0 0 14px; color: #2b211a; font-size: 21px; font-weight: 630; letter-spacing: -.2px; }
+.mov-position-lead { margin: 0 0 16px; color: #4b3428; font-size: 13.5px; line-height: 1.7; }
+.mov-fact-list { display: flex; flex-direction: column; margin-bottom: 16px; }
+.mov-fact-row { display: flex; align-items: center; gap: 13px; padding: 11px 0; border-top: 1px solid #f0ded0; }
+.mov-fact-row:first-child { border-top: 0; padding-top: 0; }
+.mov-fact-icon { flex: 0 0 auto; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--primary) 14%, var(--card)); color: var(--primary); }
+.mov-fact-label { flex: 0 0 168px; color: #8d7565; font-size: 10.5px; font-weight: 630; letter-spacing: .03em; text-transform: uppercase; }
+.mov-fact-value { flex: 1; min-width: 0; color: #2b211a; font-size: 13px; font-weight: 600; line-height: 1.45; }
+.mov-textlink { display: inline-flex; align-items: center; gap: 5px; border: 0; padding: 0; background: transparent; color: #8d3515; font-size: 12px; font-weight: 620; }
+.mov-textlink svg { transition: transform 160ms ease; }
+.mov-textlink:hover svg { transform: translateX(3px); }
+.mov-textlink:hover { text-decoration: underline; }
+
+/* Case progression — horizontal three-stage timeline.
+   The track and every dot are centred against the fixed-height .mov-htl-dotrow, so the
+   line passes through the exact centre of each dot regardless of the current dot being larger. */
+.mov-htl { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.mov-htl-track { position: absolute; top: 7px; left: calc(100% / 6); width: calc(100% / 3 * 2); height: 1px; background: var(--border); }
+.mov-htl-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 0 6px; text-align: center; }
+.mov-htl-dotrow { display: flex; align-items: center; justify-content: center; height: 14px; }
+.mov-htl-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--card); border: 2px solid #cbb49e; z-index: 1; }
+.mov-htl-label { color: #8d7565; font-size: 9.5px; font-weight: 660; letter-spacing: .07em; text-transform: uppercase; }
+.mov-htl-date { color: #2b211a; font-size: 12px; font-weight: 620; }
+.mov-htl-desc { margin: 2px 0 0; color: #8d7565; font-size: 10.5px; line-height: 1.4; }
+.mov-htl-item.is-current .mov-htl-dot { width: 13px; height: 13px; border-color: var(--primary); background: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary) 16%, transparent); }
+.mov-htl-item.is-current .mov-htl-label { color: var(--primary); }
+.mov-htl-item.is-current .mov-htl-date { color: #8d3515; }
+.mov-htl-item.is-current .mov-htl-desc { color: #4b3428; }
+
+/* Connected playbooks — clickable rows with a persistent arrow affordance.
+   The row list is the flexible/scrollable region; the heading and footer stay fixed.
+   overflow-x is pinned to hidden explicitly — otherwise the rows' negative-margin hover
+   bleed (margin: 0 -4px) trips implicit horizontal auto-scroll alongside the vertical one. */
+.mov-pb-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; display: flex; flex-direction: column; }
+.mov-pb-row { flex: 0 0 auto; display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 7px 4px; margin: 0 -4px; border: 0; border-radius: 8px; background: transparent; text-align: left; }
+.mov-pb-row + .mov-pb-row { border-top: 1px solid #f0ded0; border-radius: 0 0 8px 8px; }
+.mov-pb-row:hover { background: #f7e9dc; }
+.mov-pb-dot { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: #4c9e6b; }
+.mov-pb-text { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px; }
+.mov-pb-text strong { overflow: hidden; color: #2b211a; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mov-pb-text small { overflow: hidden; color: #8d7565; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.mov-pb-arrow { flex: 0 0 auto; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--muted); color: #a1876f; transition: background 140ms ease, color 140ms ease; }
+.mov-pb-row:hover .mov-pb-arrow { background: var(--primary); color: var(--primary-foreground); }
+.mov-playbooks-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.mov-playbooks-footer > span { color: #8d7565; font-size: 11px; }
+
+@media (max-width: 980px) {
+  .mov-ribbon { flex-direction: column; align-items: stretch; gap: 10px; }
+  .mov-ribbon-status { flex-wrap: wrap; }
+  .mov-continue-card { flex-wrap: wrap; }
+  .mov-resume-cta { margin-left: 42px; }
+  .mov-grid { grid-template-columns: 1fr; gap: 20px; }
+  .mov-fact-label { flex-basis: 130px; }
+}
 
 /* Documents */
 .doc-group + .doc-group { margin-top: 22px; }
@@ -189,9 +301,13 @@ button.matters-table-row:hover { background: #fdf6ee; }
 
 @media (max-width: 760px) {
   .home-page, .matters-list-page, .matter-page, .playbooks-page { width: calc(100% - 24px); padding: 18px 0 28px; }
-  .overview-facts, .matters-table-row { grid-template-columns: 1fr; }
+  .matters-table-row { grid-template-columns: 1fr; }
   .matters-table-row { gap: 4px; }
   .matrix-row { grid-template-columns: 1fr; gap: 3px; }
   .matter-page-header-trigger strong { max-width: 120px; }
   .matter-page-header-case { display: none; }
+  .mov-identity { flex-direction: column; align-items: stretch; gap: 12px; }
+  .mov-upload-button { align-self: flex-start; }
+  .mov-identity-meta { margin-left: 0; }
+  .mov-kpis { grid-template-columns: 1fr; }
 }

@@ -104,6 +104,279 @@ export function getRecentMatters(count = 4): Matter[] {
   return [...matters].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, count)
 }
 
+export type Tone = "green" | "amber" | "red"
+
+export type MatterOverviewBrief = {
+  presidingAuthority: string
+  starredDefault: boolean
+  snapshot: {
+    stage: string
+    nextHearingDate: string
+    nextHearingCourt: string
+    readiness: string
+    readinessNote: string
+    readinessTone: Tone
+    blocker: string
+    blockerNote: string
+    blockerTone: Tone
+  }
+  position: {
+    paragraph: string
+    side: string
+    relief: string
+    coreIssue: string
+    latestUpdate: string
+  }
+  continueWork: {
+    workspaceLabel: string
+    title: string
+    context: string
+    lastActivity: string
+    target: MatterPageKey
+  }
+  progression: { label: "Previous" | "Current" | "Next"; date: string; description: string }[]
+  playbooks: { name: string; info: string; status: string }[]
+}
+
+export const matterOverviewBriefs: Record<string, MatterOverviewBrief> = {
+  "arora-meridian": {
+    presidingAuthority: "Justice A.K. Chawla",
+    starredDefault: true,
+    snapshot: {
+      stage: "Interim protection application",
+      nextHearingDate: "5 August 2026",
+      nextHearingCourt: "Delhi High Court",
+      readiness: "Partially complete",
+      readinessNote: "2 pending items",
+      readinessTone: "amber",
+      blocker: "Client document awaited",
+      blockerNote: "Certified board resolution not received",
+      blockerTone: "red",
+    },
+    position: {
+      paragraph: "We represent the petitioner in an arbitration-related interim protection matter before the Delhi High Court. The respondent has filed its reply. The matter is now listed for arguments on whether interim restraint over the disputed escrow release should continue pending arbitration.",
+      side: "Petitioner",
+      relief: "Interim restraint on release",
+      coreIssue: "Interim protection pending arbitration",
+      latestUpdate: "21 July 2026 · Court directed written submissions before the next date.",
+    },
+    continueWork: {
+      workspaceLabel: "HEARING PREP",
+      title: "Main Arguments",
+      context: "You stopped while reviewing the limitation argument. 2 supporting sources are attached.",
+      lastActivity: "Opened today",
+      target: "hearing-prep",
+    },
+    progression: [
+      { label: "Previous", date: "21 July 2026", description: "Court directed written submissions." },
+      { label: "Current", date: "30 July 2026", description: "Reply filed by respondent; matter listed for arguments." },
+      { label: "Next", date: "5 August 2026", description: "Hearing on interim protection application." },
+    ],
+    playbooks: [
+      { name: "Interim Protection", info: "Hearing Prep · Arbitration · Delhi High Court", status: "Active" },
+      { name: "Chamber Filing Standards", info: "General procedural rules", status: "Active" },
+      { name: "Evidence & Annexure Review", info: "Document review workflow", status: "Active" },
+    ],
+  },
+  "sharma-union": {
+    presidingAuthority: "Justice R. Menon",
+    starredDefault: false,
+    snapshot: {
+      stage: "Notice issued to respondents",
+      nextHearingDate: "14 August 2026",
+      nextHearingCourt: "Supreme Court of India",
+      readiness: "Not started",
+      readinessNote: "3 pending items",
+      readinessTone: "red",
+      blocker: "Counter affidavit awaited",
+      blockerNote: "Union of India yet to file its reply",
+      blockerTone: "red",
+    },
+    position: {
+      paragraph: "We represent the petitioner in a constitutional challenge before the Supreme Court. Notice has been issued to the respondents. The matter awaits the Union's counter affidavit before the next round of arguments can be scheduled.",
+      side: "Petitioner",
+      relief: "Writ of mandamus",
+      coreIssue: "Validity of the impugned notification",
+      latestUpdate: "28 July 2026 · Notice issued; respondents granted four weeks to file counter.",
+    },
+    continueWork: {
+      workspaceLabel: "DOCUMENTS",
+      title: "OCR Review — Complaint.pdf",
+      context: "You stopped while reviewing a flagged extraction on page 47.",
+      lastActivity: "Opened yesterday",
+      target: "documents",
+    },
+    progression: [
+      { label: "Previous", date: "10 July 2026", description: "Writ petition filed and registered." },
+      { label: "Current", date: "28 July 2026", description: "Notice issued to respondents." },
+      { label: "Next", date: "14 August 2026", description: "Directions hearing before the Supreme Court." },
+    ],
+    playbooks: [
+      { name: "Writ Petition Drafting Norms", info: "Constitutional · Supreme Court", status: "Active" },
+      { name: "Chamber Filing Standards", info: "General procedural rules", status: "Active" },
+      { name: "Evidence & Annexure Review", info: "Document review workflow", status: "Active" },
+    ],
+  },
+  "mehta-industries": {
+    presidingAuthority: "Internal — no tribunal assigned",
+    starredDefault: false,
+    snapshot: {
+      stage: "Contract review — drafting stage",
+      nextHearingDate: "Not applicable",
+      nextHearingCourt: "No court hearing scheduled",
+      readiness: "Ready for client review",
+      readinessNote: "0 pending items",
+      readinessTone: "green",
+      blocker: "Signed NDA awaited",
+      blockerNote: "Counterparty yet to countersign",
+      blockerTone: "amber",
+    },
+    position: {
+      paragraph: "We are advising Mehta Industries on a review of its commercial supply agreement. Markup has been circulated to the counterparty's legal team, and we are awaiting their comments before finalising the execution draft.",
+      side: "Advisor to Mehta Industries",
+      relief: "Not applicable",
+      coreIssue: "Risk allocation under the indemnity clause",
+      latestUpdate: "29 July 2026 · Draft markup shared with counterparty for comments.",
+    },
+    continueWork: {
+      workspaceLabel: "DRAFTS",
+      title: "Supply Agreement — Markup v3",
+      context: "You stopped while revising the limitation of liability clause.",
+      lastActivity: "Opened 2 days ago",
+      target: "drafts",
+    },
+    progression: [
+      { label: "Previous", date: "18 July 2026", description: "Initial draft reviewed and markup started." },
+      { label: "Current", date: "29 July 2026", description: "Markup shared with counterparty." },
+      { label: "Next", date: "6 August 2026", description: "Counterparty comments expected." },
+    ],
+    playbooks: [
+      { name: "Chamber Filing Standards", info: "General procedural rules", status: "Active" },
+      { name: "Evidence & Annexure Review", info: "Document review workflow", status: "Active" },
+      { name: "Arbitration Reference Practices", info: "Commercial · Arbitration cell", status: "Active" },
+    ],
+  },
+  "kaur-estate": {
+    presidingAuthority: "Judge S. Verma",
+    starredDefault: false,
+    snapshot: {
+      stage: "Evidence — witness examination",
+      nextHearingDate: "19 August 2026",
+      nextHearingCourt: "District Court · Rohini",
+      readiness: "Partially complete",
+      readinessNote: "1 pending item",
+      readinessTone: "amber",
+      blocker: "Client document awaited",
+      blockerNote: "Certified title deed not received",
+      blockerTone: "red",
+    },
+    position: {
+      paragraph: "We represent the plaintiff in a property suit currently at the evidence stage. Examination-in-chief of the second witness is underway. The certified title deed requested from the client remains outstanding.",
+      side: "Plaintiff",
+      relief: "Declaration of title and possession",
+      coreIssue: "Proof of title over the disputed property",
+      latestUpdate: "26 July 2026 · Examination-in-chief of PW-2 recorded in part.",
+    },
+    continueWork: {
+      workspaceLabel: "FACTS REVIEW",
+      title: "Verify Title Chain",
+      context: "You stopped while cross-checking the chain of title against the sale deed.",
+      lastActivity: "Opened 3 days ago",
+      target: "facts-review",
+    },
+    progression: [
+      { label: "Previous", date: "12 July 2026", description: "PW-1 examination concluded." },
+      { label: "Current", date: "26 July 2026", description: "PW-2 examination-in-chief underway." },
+      { label: "Next", date: "19 August 2026", description: "Continuation of PW-2 examination." },
+    ],
+    playbooks: [
+      { name: "Evidence & Annexure Review", info: "Document review workflow", status: "Active" },
+      { name: "Chamber Filing Standards", info: "General procedural rules", status: "Active" },
+      { name: "Writ Petition Drafting Norms", info: "Reference only", status: "Active" },
+    ],
+  },
+  "bansal-trust": {
+    presidingAuthority: "Judge N. Kapoor",
+    starredDefault: false,
+    snapshot: {
+      stage: "Succession petition — filed",
+      nextHearingDate: "21 August 2026",
+      nextHearingCourt: "District Court · Saket",
+      readiness: "Ready",
+      readinessNote: "0 pending items",
+      readinessTone: "green",
+      blocker: "No active blocker",
+      blockerNote: "Nothing pending from the client",
+      blockerTone: "green",
+    },
+    position: {
+      paragraph: "We represent the petitioners in a succession matter concerning the Bansal family trust. The petition has been filed and admitted. The matter is listed for the respondents' appearance.",
+      side: "Petitioner",
+      relief: "Grant of succession certificate",
+      coreIssue: "Entitlement of legal heirs under the family settlement",
+      latestUpdate: "22 July 2026 · Petition admitted; notice ordered to respondents.",
+    },
+    continueWork: {
+      workspaceLabel: "NOTES",
+      title: "Family Settlement — Strategy Note",
+      context: "You stopped while outlining the heirs' entitlement under the 2014 settlement.",
+      lastActivity: "Opened last week",
+      target: "notes",
+    },
+    progression: [
+      { label: "Previous", date: "8 July 2026", description: "Succession petition drafted and filed." },
+      { label: "Current", date: "22 July 2026", description: "Petition admitted; notice ordered." },
+      { label: "Next", date: "21 August 2026", description: "Respondents' appearance." },
+    ],
+    playbooks: [
+      { name: "Chamber Filing Standards", info: "General procedural rules", status: "Active" },
+      { name: "Evidence & Annexure Review", info: "Document review workflow", status: "Active" },
+      { name: "Arbitration Reference Practices", info: "Reference only", status: "Active" },
+    ],
+  },
+}
+
+export function getMatterOverviewBrief(matter: Matter): MatterOverviewBrief {
+  return matterOverviewBriefs[matter.id] ?? {
+    presidingAuthority: "Not assigned",
+    starredDefault: false,
+    snapshot: {
+      stage: matter.stage,
+      nextHearingDate: "Not scheduled",
+      nextHearingCourt: matter.court,
+      readiness: "Not started",
+      readinessNote: "Review pending",
+      readinessTone: "amber",
+      blocker: "None on record",
+      blockerNote: "Nothing pending from the client",
+      blockerTone: "green",
+    },
+    position: {
+      paragraph: `We are handling this ${matter.practiceArea.toLowerCase()} matter, currently at the ${matter.stage.toLowerCase()} stage before the ${matter.court}.`,
+      side: "Not specified",
+      relief: "Not specified",
+      coreIssue: matter.stage,
+      latestUpdate: `${matter.lastActivity}.`,
+    },
+    continueWork: {
+      workspaceLabel: "DOCUMENTS",
+      title: "Resume review",
+      context: "Pick up where you left off on this matter.",
+      lastActivity: matter.lastActivity,
+      target: "documents",
+    },
+    progression: [
+      { label: "Previous", date: "—", description: "No prior milestone on record." },
+      { label: "Current", date: "—", description: matter.stage },
+      { label: "Next", date: "—", description: "No upcoming milestone on record." },
+    ],
+    playbooks: [
+      { name: "Chamber Filing Standards", info: "General procedural rules", status: "Active" },
+      { name: "Evidence & Annexure Review", info: "Document review workflow", status: "Active" },
+    ],
+  }
+}
+
 export type MatterNavItem = {
   key: MatterPageKey
   label: string
