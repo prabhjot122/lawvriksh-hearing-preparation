@@ -25,7 +25,6 @@ import { MatterSwitcher } from "@/sidebar"
 import {
   getMatterOverviewBrief,
   getRecentMatters,
-  matterDocuments,
   matterDrafts,
   matterFacts,
   matterMatrixRows,
@@ -279,35 +278,7 @@ export function MatterOverviewPage({
   )
 }
 
-export function MatterDocumentsPage({ matter }: { matter: Matter }) {
-  const docs = matterDocuments(matter)
-  const groups: { tone: "ready" | "review" | "missing"; title: string }[] = [
-    { tone: "ready", title: "Ready" },
-    { tone: "review", title: "Needs review" },
-    { tone: "missing", title: "Missing" },
-  ]
-  return (
-    <div className="matter-page documents-page">
-      {groups.map(({ tone, title }) => {
-        const rows = docs.filter((doc) => doc.status === tone)
-        if (!rows.length) return null
-        return (
-          <section className={`doc-group tone-${tone}`} key={tone}>
-            <h3><span />{title}<small>{rows.length}</small></h3>
-            <div className="doc-rows">
-              {rows.map((doc) => (
-                <button className="doc-row" key={doc.name}>
-                  <FileText size={17} />
-                  <span><strong>{doc.name}</strong><small>{doc.meta}</small></span>
-                </button>
-              ))}
-            </div>
-          </section>
-        )
-      })}
-    </div>
-  )
-}
+export { MatterDocumentsPage } from "./matter-documents-page"
 
 export function MatterFactsReviewPage({ matter }: { matter: Matter }) {
   const facts = matterFacts(matter)
