@@ -15,6 +15,7 @@ import {
   Check,
   ChevronDown,
   ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   FileText,
@@ -785,6 +786,8 @@ function App() {
   const currentMatter = getMatter(selectedMatterId)
   const matterPage: MatterPageKey = (selectedMatterId && matterPageByMatter[selectedMatterId]) || "overview"
   const isMatterOverview = globalPage === "matters" && !!currentMatter && !mattersListForced && matterPage === "overview"
+  const isMatterDocuments = globalPage === "matters" && !!currentMatter && !mattersListForced && matterPage === "documents"
+  const useIdentityHeader = isMatterOverview || isMatterDocuments
   const overviewBrief = currentMatter ? getMatterOverviewBrief(currentMatter) : null
   const createNewDraft = () => {
     setMode("draft")
@@ -948,16 +951,23 @@ function App() {
         onTogglePinned={togglePinnedSidebar}
       />
 
-      <main className={`main-content page-${globalPage} ${isMatterOverview ? "page-matter-overview" : ""}`}>
-        <header className={`topbar ${isMatterOverview ? "topbar-overview" : ""}`}>
+      <main className={`main-content page-${globalPage} ${useIdentityHeader ? "page-matter-overview" : ""}`}>
+        <header className={`topbar ${useIdentityHeader ? "topbar-overview" : ""}`}>
           <div className="page-title">
-            {isMatterOverview && currentMatter && overviewBrief ? (
+            {useIdentityHeader && currentMatter && overviewBrief ? (
               <section className="mov-identity">
                 <button className="mov-back-button" onClick={showAllMatters} aria-label="Back to all matters">
                   <ArrowLeft size={16} />
                 </button>
                 <div className="mov-identity-text">
-                  <span className="mov-identity-name"><h1>{currentMatter.name}</h1></span>
+                  <span className="mov-identity-name">
+                    <h1>{currentMatter.name}</h1>
+                    {isMatterDocuments && (
+                      <span className="mov-identity-page-crumb">
+                        <ChevronRight size={13} /> Documents
+                      </span>
+                    )}
+                  </span>
                   <p className="mov-identity-meta">
                     <span className="mov-case-no">{currentMatter.caseNumber}</span>
                     <span className="mov-dot">·</span>
@@ -986,7 +996,7 @@ function App() {
               </TabsList>
             </Tabs>}
           <div className="top-actions">
-            {isMatterOverview && currentMatter && (
+            {useIdentityHeader && currentMatter && (
               <>
                 <button className="mov-upload-button" onClick={() => changeMatterPage("documents")}><Upload size={15} /> Upload document</button>
                 <DropdownMenu>

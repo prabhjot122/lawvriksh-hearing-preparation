@@ -35,6 +35,10 @@ export type Matter = {
   lastActivity: string
   updatedAt: number
   attention: MatterAttention
+  petitioner: string
+  respondent: string
+  matterType: string
+  createdDate: string
 }
 
 export const matters: Matter[] = [
@@ -48,6 +52,10 @@ export const matters: Matter[] = [
     lastActivity: "Updated today",
     updatedAt: 6,
     attention: { documents: 1, factsReview: 2, hearingPrep: 1, docsMatrix: 1 },
+    petitioner: "R.K. Arora",
+    respondent: "Meridian Estates Pvt. Ltd.",
+    matterType: "Arbitration",
+    createdDate: "12 Jun 2026",
   },
   {
     id: "sharma-union",
@@ -59,6 +67,10 @@ export const matters: Matter[] = [
     lastActivity: "Updated yesterday",
     updatedAt: 5,
     attention: { documents: 2, factsReview: 3, hearingPrep: 0, docsMatrix: 0 },
+    petitioner: "Vikram Sharma",
+    respondent: "Union of India",
+    matterType: "Civil",
+    createdDate: "10 Jul 2026",
   },
   {
     id: "mehta-industries",
@@ -70,6 +82,10 @@ export const matters: Matter[] = [
     lastActivity: "Updated 2 days ago",
     updatedAt: 4,
     attention: { documents: 1, factsReview: 0, hearingPrep: 0, docsMatrix: 2 },
+    petitioner: "Mehta Industries Pvt. Ltd.",
+    respondent: "Skyline Logistics Pvt. Ltd.",
+    matterType: "Commercial",
+    createdDate: "20 Jun 2026",
   },
   {
     id: "kaur-estate",
@@ -81,6 +97,10 @@ export const matters: Matter[] = [
     lastActivity: "Updated 5 days ago",
     updatedAt: 3,
     attention: { documents: 0, factsReview: 1, hearingPrep: 0, docsMatrix: 0 },
+    petitioner: "Simran Kaur",
+    respondent: "Rohini Municipal Corporation",
+    matterType: "Property",
+    createdDate: "14 Nov 2025",
   },
   {
     id: "bansal-trust",
@@ -92,6 +112,10 @@ export const matters: Matter[] = [
     lastActivity: "Updated last week",
     updatedAt: 2,
     attention: { documents: 0, factsReview: 0, hearingPrep: 0, docsMatrix: 0 },
+    petitioner: "Anil Bansal (Legal Heir)",
+    respondent: "Deepak Bansal (Contesting Heir)",
+    matterType: "Family",
+    createdDate: "05 Jul 2026",
   },
 ]
 

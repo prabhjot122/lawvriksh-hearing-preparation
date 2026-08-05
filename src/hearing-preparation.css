@@ -201,7 +201,7 @@
 
 /* Review dialog */
 .dialog-backdrop { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 24px; background: rgba(23,27,28,.42); backdrop-filter: blur(4px); animation: backdrop-in .2s ease-out; }
-.review-dialog { width: min(830px, 100%); max-height: min(790px, calc(100vh - 36px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; border: 1px solid #cbc8c0; border-radius: 12px; background: #faf9f6; box-shadow: 0 26px 80px rgba(12,18,19,.3); animation: dialog-rise .3s cubic-bezier(.2,.75,.18,1); }
+.review-dialog { width: min(830px, 100%); max-height: min(790px, calc(var(--vh) - 36px)); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overflow: hidden; border: 1px solid #cbc8c0; border-radius: 12px; background: #faf9f6; box-shadow: 0 26px 80px rgba(12,18,19,.3); animation: dialog-rise .3s cubic-bezier(.2,.75,.18,1); }
 .review-dialog > header { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 22px 24px 17px; border-bottom: 1px solid var(--line); background: var(--paper); }
 .review-dialog h1 { margin: 4px 0 3px; font-family: var(--font-display); font-size: 29px; font-weight: 400; letter-spacing: -.025em; line-height: 1; }
 .review-dialog header p { margin: 0; color: #7d8381; font-size: 9px; }
@@ -987,9 +987,9 @@ mark { padding: 0 2px; background: linear-gradient(transparent 48%, #e5ddbd 48%)
 
 @media (max-width: 680px) {
   body { overflow: auto; }
-  .app { min-height: 100vh; height: auto; grid-template-columns: 1fr; }
+  .app { min-height: var(--vh); height: auto; grid-template-columns: 1fr; }
   .app-sidebar { display: none; }
-  .app-main { min-height: 100vh; }
+  .app-main { min-height: var(--vh); }
   .topbar { padding-inline: 9px; }
   .crumbs span, .sync-state { display: none; }
   .demo-control { right: 10px; width: min(272px, calc(100vw - 20px)); }
@@ -1015,7 +1015,7 @@ mark { padding: 0 2px; background: linear-gradient(transparent 48%, #e5ddbd 48%)
   .candidate-card { min-width: 82vw; scroll-snap-align: center; }
   .candidate-footer { justify-content: space-between; }
   .dialog-backdrop { padding: 0; }
-  .review-dialog { width: 100%; max-height: 100vh; height: 100vh; border: 0; border-radius: 0; }
+  .review-dialog { width: 100%; max-height: var(--vh); height: var(--vh); border: 0; border-radius: 0; }
   .field-grid, .details-grid { grid-template-columns: 1fr; padding-left: 0; }
   .field-grid .wide { grid-column: auto; }
   .review-group details { margin-left: 0; }
@@ -1075,7 +1075,7 @@ mark { padding: 0 2px; background: linear-gradient(transparent 48%, #e5ddbd 48%)
 .brief-workspace { height: 100%; background: var(--background); }
 .editor-frame { grid-template-columns: 208px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); min-width: 0; }
 .brief-scroll { min-width: 0; padding: 22px 26px 70px 18px; }
-.brief-paper { width: min(1060px, 100%); min-height: calc(100vh - 146px); padding: 58px clamp(42px, 5vw, 78px) 64px; box-shadow: 0 2px 16px rgba(78,41,22,.08); }
+.brief-paper { width: min(1060px, 100%); min-height: calc(var(--vh) - 146px); padding: 58px clamp(42px, 5vw, 78px) 64px; box-shadow: 0 2px 16px rgba(78,41,22,.08); }
 .brief-section + .brief-section { margin-top: 48px; padding-top: 40px; }
 .section-kicker { font-size: 11px; color: #8d664e; }
 .brief-section-title { margin: 6px 0 18px; }

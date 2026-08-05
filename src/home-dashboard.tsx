@@ -1,148 +1,160 @@
-import { useState, type ComponentType } from "react"
 import {
-  ArrowRight, CalendarDays, ChevronLeft, ChevronRight,
-  CircleAlert, FolderKanban, History, Plus, ScanText, Sparkles,
+  ArrowRight, Calendar, CircleAlert, FileText, FolderKanban, Phone, ScanText, Sparkles, Video,
 } from "lucide-react"
+import type { ComponentType } from "react"
+import { cn } from "@/lib/utils"
+import { Badge } from "@/components/ui/badge"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { matters, type Matter } from "./lib/workspace-data"
 
 type HomeProps = { onSelectMatter: (id: string) => void; onOpenHearing: (id: string) => void; onGoToAsk: () => void; onGoToMatters: () => void }
-type IconType = ComponentType<{ size?: number; className?: string }>
 
-const TODAY = 2
+type ScheduleKind = "hearing" | "video" | "call" | "filing"
 
-type CalendarTask = {
+type ScheduleItem = {
   id: string
-  matter: string
-  detail: string
-  priority?: "High" | "Medium" | "Low"
-  tone?: "high" | "medium" | "low"
-  action?: "open-hearing"
-  completed: boolean
+  when: string
+  title: string
+  subtitle: string
+  kind: ScheduleKind
+  matterId?: string
 }
 
-const initialTasks: Record<number, CalendarTask[]> = {
-  2: [
-    { id: "arora-hearing", matter: "Arora v. Meridian Estates Pvt. Ltd.", detail: "Hearing · Delhi High Court", action: "open-hearing", completed: false },
-    { id: "sharma-filing", matter: "Sharma v. Union of India", detail: "Filing date · Counter affidavit", priority: "High", tone: "high", completed: false },
-    { id: "mehta-meeting", matter: "Mehta Industries — Contract Review", detail: "Client meeting · Contract discussion", priority: "Low", tone: "low", completed: false },
-    { id: "kaur-documents", matter: "Kaur Estate Matter", detail: "To-do · Collect title deed documents", priority: "Medium", tone: "medium", completed: false },
-  ],
+const todaySchedule: ScheduleItem[] = [
+  { id: "today-arora", when: "11:30 AM", title: "Arora v. Meridian Estates Pvt. Ltd.", subtitle: "Hearing · Delhi High Court", kind: "hearing", matterId: "arora-meridian" },
+  { id: "today-mehta", when: "3:00 PM", title: "Mehta Industries — Contract Review", subtitle: "Client call", kind: "video", matterId: "mehta-industries" },
+  { id: "today-kaur", when: "5:00 PM", title: "Kaur Estate Matter", subtitle: "Call with client", kind: "call", matterId: "kaur-estate" },
+]
+
+const weekSchedule: ScheduleItem[] = [
+  { id: "week-sharma", when: "5 Aug", title: "Sharma v. Union of India", subtitle: "Hearing · Supreme Court of India", kind: "hearing", matterId: "sharma-union" },
+  { id: "week-bansal", when: "7 Aug", title: "Bansal Family Trust — Succession", subtitle: "Hearing · District Court, Saket", kind: "hearing", matterId: "bansal-trust" },
+  { id: "week-arora", when: "8 Aug", title: "Arora v. Meridian Estates Pvt. Ltd.", subtitle: "Filing date · Written submissions", kind: "filing", matterId: "arora-meridian" },
+  { id: "week-rathi", when: "9 Aug", title: "Rathi v. State of Punjab", subtitle: "Review hearing · High Court of P&H", kind: "hearing" },
+]
+
+const scheduleIcons: Record<ScheduleKind, typeof Calendar> = {
+  hearing: Calendar,
+  video: Video,
+  call: Phone,
+  filing: FileText,
 }
 
-const attention: { severity: "High" | "Medium"; title: string; matter: string; text: string; action: string; id: string }[] = [
-  { severity: "High", title: "Hearing preparation incomplete", matter: "Arora v. Meridian Estates Pvt. Ltd.", text: "The hearing is on 5 August. The previous order is confirmed, but two mandatory preparation items remain incomplete.", action: "Continue preparation", id: "arora-meridian" },
-  { severity: "High", title: "Previous order not confirmed", matter: "Rathi v. State of Punjab", text: "Multiple possible previous orders were found for the upcoming hearing.", action: "Review orders", id: "" },
-  { severity: "High", title: "Critical OCR issue in key document", matter: "Sharma v. Union of India", text: "Page 47 of Complaint.pdf contains a critical extraction issue affecting an important date.", action: "Review document", id: "sharma-union" },
-  { severity: "Medium", title: "Client document awaited", matter: "Kaur Estate Matter", text: "The certified title deed requested from the client has not been received.", action: "Open matter", id: "kaur-estate" },
-]
+function attentionCount(matter: Matter) {
+  const { documents, factsReview, hearingPrep, docsMatrix } = matter.attention
+  return documents + factsReview + hearingPrep + docsMatrix
+}
 
-const calendarDays = [
-  ...[27, 28, 29, 30, 31].map((day) => ({ day, outside: true })),
-  ...Array.from({ length: 30 }, (_, i) => ({ day: i + 1, outside: false })),
-]
-const calendarHighlights: Record<number, "high" | "medium" | "low"> = { 3: "high", 5: "high", 7: "medium", 10: "high", 12: "medium", 17: "low", 20: "medium", 25: "high" }
+type MatterHealth = "Healthy" | "Needs attention" | "High risk"
+
+function matterHealth(matter: Matter): MatterHealth {
+  const count = attentionCount(matter)
+  if (count === 0) return "Healthy"
+  if (count <= 3) return "Needs attention"
+  return "High risk"
+}
+
+const healthStyles: Record<MatterHealth, string> = {
+  Healthy: "border-transparent bg-[#dcfce7] text-[#166534]",
+  "Needs attention": "border-transparent bg-[#fdf1d9] text-[#7a4a08]",
+  "High risk": "border-transparent bg-[#fdeae7] text-[#8c1f14]",
+}
 
 function CardHeader({ title, action, onAction }: { title: string; action?: string; onAction?: () => void }) {
   return <header className="hd-card-head"><h2>{title}</h2>{action && <button onClick={onAction}>{action}<ArrowRight size={13} /></button>}</header>
 }
 
-export function HomeDashboard({ onSelectMatter, onOpenHearing, onGoToAsk, onGoToMatters }: HomeProps) {
-  const [selectedDate, setSelectedDate] = useState(TODAY)
-  const [tasksByDate, setTasksByDate] = useState<Record<number, CalendarTask[]>>(initialTasks)
-  const [isAddingTask, setIsAddingTask] = useState(false)
-  const [newTaskTitle, setNewTaskTitle] = useState("")
-  const open = (id: string) => id ? onSelectMatter(id) : onGoToMatters()
-  const tasks = tasksByDate[selectedDate] ?? []
-  const selectDate = (day: number) => { setSelectedDate(day); setIsAddingTask(false); setNewTaskTitle("") }
-  const toggleTask = (taskId: string) => setTasksByDate((current) => ({
-    ...current,
-    [selectedDate]: (current[selectedDate] ?? []).map((task) => task.id === taskId ? { ...task, completed: !task.completed } : task),
-  }))
-  const addTask = () => {
-    const title = newTaskTitle.trim()
-    if (!title) return
-    const task: CalendarTask = { id: `task-${Date.now()}`, matter: title, detail: "Scheduled task", priority: "Medium", tone: "medium", completed: false }
-    setTasksByDate((current) => ({ ...current, [selectedDate]: [...(current[selectedDate] ?? []), task] }))
-    setNewTaskTitle("")
-    setIsAddingTask(false)
-  }
-  return (
-    <div className="home-dashboard">
-      <div className="hd-overview-row">
-      <section className="hd-greeting">
-        <span>Sunday · 2 August</span><h1>Good afternoon, Prabhjot</h1><p>Review what is coming up and continue your legal work.</p>
-        <div><button className="secondary-button-lg" onClick={onGoToMatters}><FolderKanban size={16} />Browse matters</button><button className="primary-button-lg" onClick={onGoToAsk}><Sparkles size={16} />Ask LawVriksh</button></div>
-      </section>
-
-      <section className="hd-kpis" aria-label="Operational overview">
-        <Kpi icon={CalendarDays} title="Hearings in the next 7 days" value="6" lines={["3 Ready", "2 Partially complete", "1 Incomplete"]} onClick={onGoToMatters} />
-        <Kpi icon={CircleAlert} title="Matters with active blockers" value="4" lines={["2 waiting on external action", "2 require internal action"]} onClick={onGoToMatters} />
-        <Kpi icon={ScanText} title="Critical review issues" value="7" lines={["2 fact contradictions", "5 critical OCR issues"]} onClick={onGoToMatters} />
-      </section>
-
-      </div>
-
-      <div className="hd-grid">
-        <section className="hd-card hd-calendar">
-          <CardHeader title="Calendar" action="Open full calendar" />
-          <div className="hd-calendar-body">
-            <div className="hd-month">
-              <div className="hd-month-head"><button aria-label="Previous month"><ChevronLeft size={15} /></button><strong>August 2026</strong><button aria-label="Next month"><ChevronRight size={15} /></button></div>
-              <div className="hd-weekdays">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => <span key={d}>{d}</span>)}</div>
-              <div className="hd-days">{calendarDays.map((date, i) => {
-                const isToday = !date.outside && date.day === TODAY
-                const classes = [date.outside ? "outside" : "", !date.outside && calendarHighlights[date.day] ? `highlight-${calendarHighlights[date.day]}` : "", isToday ? "today" : "", !date.outside && selectedDate === date.day ? "selected" : ""].filter(Boolean).join(" ")
-                return <button key={`${date.day}-${i}`} className={classes} aria-current={isToday ? "date" : undefined} onClick={() => !date.outside && selectDate(date.day)}><span>{date.day}</span></button>
-              })}</div>
-            </div>
-            <div className="hd-events">
-              <div className="hd-events-title"><h3>{selectedDate === TODAY ? "Tasks on Sunday, 2 August" : `Tasks on ${selectedDate} August`}</h3><button className="hd-add-task" onClick={() => setIsAddingTask(true)}><Plus size={14} />Add task</button></div>
-              {isAddingTask && <form className="hd-task-form" onSubmit={(event) => { event.preventDefault(); addTask() }}><input autoFocus value={newTaskTitle} onChange={(event) => setNewTaskTitle(event.target.value)} placeholder="What needs to be done?" aria-label="Task name" /><button type="submit">Add</button></form>}
-              {tasks.length
-                ? tasks.map((task) => <div className={`hd-task ${task.completed ? "is-complete" : ""}`} key={task.id}><input type="checkbox" aria-label={`Mark ${task.matter} complete`} checked={task.completed} onChange={() => toggleTask(task.id)} /><span><strong>{task.matter}</strong><small>{task.detail}</small></span>{task.action === "open-hearing" ? <button className="hd-task-action" type="button" onClick={() => onOpenHearing("arora-meridian")}>Open hearing<ArrowRight size={12} /></button> : <em className={task.tone}>{task.priority}</em>}</div>)
-                : <p className="hd-empty-day">Nothing scheduled yet. Add a task for this date.</p>}
-            </div>
-          </div>
-        </section>
-
-        <div className="hd-side-stack">
-          <section className="hd-card hd-resume" aria-label="Pick up where you left off">
-            <Resume matter="Arora v. Meridian Estates Pvt. Ltd." workspace="Hearing Prep · Main Arguments" context="Reviewed limitation precedents and supporting documents." onClick={() => open("arora-meridian")} />
-          </section>
-
-          <section className="hd-card hd-attention">
-            <CardHeader title="Needs attention now" action="View all" onAction={onGoToMatters} />
-            <div>{attention.map((item) => (
-              <article key={item.title}>
-                <span className="hd-attn-top"><small>{item.matter}</small><b className={item.severity.toLowerCase()}><i />{item.severity}</b></span>
-                <strong>{item.title}</strong>
-                <p>{item.text}</p>
-                <button onClick={() => open(item.id)}>{item.action}<ArrowRight size={13} /></button>
-              </article>
-            ))}</div>
-          </section>
-        </div>
-      </div>
-    </div>
-  )
-}
+type IconType = ComponentType<{ size?: number; className?: string }>
 
 function Kpi({ icon: Icon, title, value, lines, onClick }: { icon: IconType; title: string; value: string; lines: string[]; onClick: () => void }) {
   return <button className="hd-kpi" onClick={onClick}><span className="hd-kpi-head"><span className="hd-kpi-symbol"><Icon size={16} /></span><small>{title}</small><ArrowRight size={14} /></span><span className="hd-kpi-body"><strong>{value}</strong><span className="hd-kpi-lines">{lines.map((line) => <i key={line}>{line}</i>)}</span></span></button>
 }
 
-function Resume({ matter, workspace, context, onClick }: { matter: string; workspace: string; context: string; onClick: () => void }) {
+export function HomeDashboard({ onSelectMatter, onOpenHearing: _onOpenHearing, onGoToAsk, onGoToMatters }: HomeProps) {
+  const open = (item: ScheduleItem) => { if (item.matterId) onSelectMatter(item.matterId) }
   return (
-    <article className="hd-resume-body">
-      <span className="hd-resume-lead">
-        <span className="hd-resume-medallion"><History size={23} /></span>
-        <span className="hd-resume-id">
-          <em>Pick up where you left off</em>
-          <strong>{matter}</strong>
-          <small>{workspace}</small>
-        </span>
-        <button className="hd-resume-cta" onClick={onClick}>Resume<ArrowRight size={14} /></button>
-      </span>
-      <p>{context}</p>
-    </article>
+    <div className="home-dashboard">
+      <div className="hd-page-grid">
+        <div className="hd-main-col">
+          <div className="hd-top-row">
+            <section className="hd-greeting">
+              <span>Sunday · 2 August 2026</span><h1>Good afternoon, Prabhjot</h1><p>Let's review your day and move your work forward.</p>
+              <div><button className="secondary-button-lg" onClick={onGoToMatters}><FolderKanban size={16} />Browse matters</button><button className="primary-button-lg" onClick={onGoToAsk}><Sparkles size={16} />Ask LawVriksh</button></div>
+            </section>
+
+            <section className="hd-kpis" aria-label="Operational overview">
+              <Kpi icon={CircleAlert} title="Matters with active blockers" value="4" lines={["2 waiting on external action", "2 require internal action"]} onClick={onGoToMatters} />
+              <Kpi icon={ScanText} title="Critical review issues" value="7" lines={["2 fact contradictions", "5 critical OCR issues"]} onClick={onGoToMatters} />
+            </section>
+          </div>
+
+          <section className="hd-card hd-matters-table">
+            <CardHeader title="All matters" action="View all" onAction={onGoToMatters} />
+            <div className="hd-matters-table-body">
+              <Table containerClassName="rounded-lg border border-border bg-white">
+                <TableHeader className="sticky top-0 z-10 bg-white">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="min-w-[220px] text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Matter</TableHead>
+                    <TableHead className="min-w-[200px] text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Petitioner v. Respondent</TableHead>
+                    <TableHead className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Type</TableHead>
+                    <TableHead className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Stage</TableHead>
+                    <TableHead className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Created</TableHead>
+                    <TableHead className="text-[10px] font-semibold tracking-wide text-muted-foreground uppercase">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {matters.map((matter) => (
+                    <TableRow key={matter.id} className="cursor-pointer" onClick={() => onSelectMatter(matter.id)}>
+                      <TableCell>
+                        <div className="min-w-0">
+                          <div className="truncate text-[12.5px] font-medium text-foreground">{matter.name}</div>
+                          <p className="mt-0.5 truncate text-[10.5px] text-muted-foreground">{matter.caseNumber} · {matter.court}</p>
+                        </div>
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-[11.5px] text-foreground">{matter.petitioner} <span className="text-muted-foreground">v.</span> {matter.respondent}</TableCell>
+                      <TableCell className="whitespace-nowrap text-[11.5px] text-muted-foreground">{matter.matterType}</TableCell>
+                      <TableCell className="whitespace-nowrap text-[11.5px] text-muted-foreground">{matter.stage}</TableCell>
+                      <TableCell className="whitespace-nowrap text-[11.5px] text-muted-foreground">{matter.createdDate}</TableCell>
+                      <TableCell>
+                        <Badge variant="outline" className={cn("h-[19px] gap-1 px-1.5 text-[10.5px] font-medium", healthStyles[matterHealth(matter)])}>
+                          {matterHealth(matter)}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </section>
+        </div>
+
+        <aside className="hd-card hd-schedule">
+          <CardHeader title="Upcoming schedule" action="Open full calendar" onAction={onGoToMatters} />
+          <div className="hd-schedule-body">
+            <ScheduleGroup label="Today" items={todaySchedule} onSelect={open} />
+            <ScheduleGroup label="Upcoming this week" items={weekSchedule} onSelect={open} />
+          </div>
+          <footer className="hd-schedule-foot"><button onClick={onGoToMatters}>View full calendar<ArrowRight size={13} /></button></footer>
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+function ScheduleGroup({ label, items, onSelect }: { label: string; items: ScheduleItem[]; onSelect: (item: ScheduleItem) => void }) {
+  return (
+    <div className="hd-schedule-group">
+      <div className="hd-schedule-group-head"><h3>{label}</h3><span>{items.length}</span></div>
+      {items.map((item) => {
+        const Icon = scheduleIcons[item.kind]
+        return (
+          <button key={item.id} className="hd-schedule-item" onClick={() => onSelect(item)}>
+            <span className="hd-schedule-when">{item.when}</span>
+            <span className="hd-schedule-text"><strong>{item.title}</strong><small>{item.subtitle}</small></span>
+            <span className="hd-schedule-icon"><Icon size={14} /></span>
+          </button>
+        )
+      })}
+    </div>
   )
 }

@@ -28,6 +28,11 @@
   --input: #e6d7c8;
   --ring: #c44f1a;
   --radius: 0.625rem;
+  /* #app is scaled to 90% via transform (see #app rule below). vh always resolves against the
+     true (unscaled) viewport, so raw 100vh falls short of the visual viewport by the scale
+     factor. --vh compensates by inflating the reference so scaled full-height layouts still
+     fill the screen. */
+  --vh: calc(100vh / 0.9);
 }
 
 @theme inline {
@@ -80,11 +85,18 @@
 *::-webkit-scrollbar-button { width: 0; height: 0; display: none; }
 html, body, #app { min-height: 100%; }
 body { margin: 0; min-width: 320px; overflow: hidden; background: var(--background); color: var(--foreground); font-family: var(--font-geist); }
-button, textarea { font: inherit; }
+/* #app (not html/body) carries the 90% shrink so popups/menus/selects — portaled straight to
+   <body> — stay outside the scaled subtree. Base UI computes their anchor offsets in real
+   screen pixels; nesting them inside a scaled ancestor double-applies that scale and throws
+   the position off (this is what caused menus to open far from their trigger). */
+#app { width: 111.1111%; height: 111.1111%; transform: scale(0.9); transform-origin: top left; }
+@layer base {
+  button, textarea { font: inherit; }
+}
 button { cursor: pointer; }
 
 .app-shell {
-  min-height: 100vh;
+  min-height: var(--vh);
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr);
   transition: grid-template-columns 140ms ease;
@@ -94,7 +106,7 @@ button { cursor: pointer; }
 
 .sidebar {
   min-width: 0;
-  height: 100vh;
+  height: var(--vh);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -169,7 +181,7 @@ button { cursor: pointer; }
 
 .main-content {
   min-width: 0;
-  height: calc(100vh - 16px);
+  height: calc(var(--vh) - 16px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -179,7 +191,7 @@ button { cursor: pointer; }
   background: var(--background);
 }
 .app-shell.sidebar-pinned .main-content {
-  height: calc(100vh - 16px);
+  height: calc(var(--vh) - 16px);
   margin: 8px 8px 8px 0;
   border: 1px solid var(--border);
   border-left: 0;
@@ -230,8 +242,6 @@ button { cursor: pointer; }
   width: min(420px, 38vw);
   transform: translateX(-50%);
 }
-.main-content.page-home { overflow-y: auto; }
-.main-content.page-home .page-host { flex: 0 0 auto; overflow: visible; }
 .universal-search:focus-within { border-color: #c44f1a; background: #fffaf4; box-shadow: 0 0 0 2px #f3d8c6; }
 .universal-search input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: #27272a; font-size: 12px; }
 .universal-search input::placeholder { color: #9a9aa1; }
@@ -418,7 +428,7 @@ button { cursor: pointer; }
 .template-options button { min-height: 40px; border: 1px solid transparent; border-radius: 8px; padding: 0 11px; background: transparent; color: #4b3428; text-align: left; font-size: 13px; }
 .template-options button:hover { border-color: #e7c9b5; background: #f7e9dc; color: #8d3515; }
 .context-dialog-backdrop { position: fixed; inset: 0; z-index: 120; display: grid; place-items: center; padding: 24px; background: rgba(64,39,26,.25); backdrop-filter: blur(2px); }
-.context-dialog { width: min(700px, 100%); max-height: min(820px, calc(100vh - 48px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 15px; background: #fffaf4; box-shadow: 0 24px 65px rgba(78,41,22,.22); }
+.context-dialog { width: min(700px, 100%); max-height: min(820px, calc(var(--vh) - 48px)); display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 15px; background: #fffaf4; box-shadow: 0 24px 65px rgba(78,41,22,.22); }
 .context-dialog-header { min-height: 83px; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; padding: 15px 17px; border-bottom: 1px solid var(--border); }
 .context-dialog-header > div { display: flex; flex-direction: column; gap: 3px; }
 .context-dialog-header span, .context-section-label { color: #8d664e; font-size: 10px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
@@ -455,7 +465,7 @@ button.context-file:hover { background: #f7e9dc; }
 .document-meta span { margin-top: 2px; color: #85858d; font-size: 11px; }
 
 .document-overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: rgba(9,9,11,.38); backdrop-filter: blur(3px); }
-.document-preview { width: min(720px, 100%); max-height: min(820px, calc(100vh - 48px)); overflow: hidden; border: 1px solid var(--border); border-radius: 13px; background: #f4f4f5; box-shadow: 0 22px 70px rgba(0,0,0,.2); }
+.document-preview { width: min(720px, 100%); max-height: min(820px, calc(var(--vh) - 48px)); overflow: hidden; border: 1px solid var(--border); border-radius: 13px; background: #f4f4f5; box-shadow: 0 22px 70px rgba(0,0,0,.2); }
 .preview-header { height: 56px; display: flex; align-items: center; justify-content: space-between; padding: 0 15px; border-bottom: 1px solid var(--border); background: #fff; }
 .preview-header > div { display: flex; flex-direction: column; }
 .preview-header strong { font-size: 13px; }

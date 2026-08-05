@@ -71,11 +71,13 @@ export function MatterSwitcher({
   onSelect,
   align = "start",
   trigger,
+  topOption,
 }: {
   selectedId: string | null
   onSelect: (id: string) => void
   align?: "start" | "end"
   trigger: ReactNode
+  topOption?: { id: string; label: string; icon?: LucideIcon }
 }) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState("")
@@ -102,12 +104,23 @@ export function MatterSwitcher({
   }
 
   const filtered = matters.filter((matter) => `${matter.name} ${matter.caseNumber}`.toLowerCase().includes(query.toLowerCase()))
+  const selectTop = () => { if (topOption) { onSelect(topOption.id); setOpen(false); setQuery("") } }
+  const TopIcon = topOption?.icon ?? FolderKanban
   return (
     <>
       <button ref={triggerRef} className="matter-switcher-trigger" onClick={toggle} aria-expanded={open}>{trigger}</button>
       {open && createPortal(
         <div ref={panelRef} className="header-matter-switcher" style={{ top: position.top, left: position.left }}>
           <SearchField value={query} onChange={setQuery} placeholder="Search matters" />
+          {topOption && !query && (
+            <>
+              <button className={`context-row ${selectedId === topOption.id ? "active" : ""}`} onClick={selectTop}>
+                <TopIcon size={16} />
+                <span><strong>{topOption.label}</strong></span>
+              </button>
+              <div className="matter-switcher-divider" role="separator" />
+            </>
+          )}
           <MatterRows items={filtered} selectedId={selectedId} onSelect={(id) => { onSelect(id); setOpen(false); setQuery("") }} />
         </div>,
         document.body,
@@ -263,6 +276,23 @@ function PlaybookRows({ items, selectedId, onSelect, attention = false }: { item
   )
 }
 
+function MatterStorageWidget() {
+  const usedLabel = "161.5 KB"
+  const totalLabel = "5 GB"
+  const percentLabel = "0.00%"
+  return (
+    <div className="matter-storage-widget">
+      <span className="storage-widget-title">Storage</span>
+      <div className="storage-bar-track">
+        <div className="storage-bar-fill" style={{ width: "2%" }} />
+      </div>
+      <p className="storage-widget-meta">
+        <span className="storage-used-pct">{percentLabel} used</span> — {usedLabel} / {totalLabel}
+      </p>
+    </div>
+  )
+}
+
 function PlaybooksContext({ selectedId, onSelect, onCreate }: { selectedId: string | null; onSelect: (id: string) => void; onCreate: () => void }) {
   const [query, setQuery] = useState("")
   const all = [...getPersonalPlaybooksForSidebar(), ...getChamberPlaybooksForSidebar()]
@@ -389,7 +419,10 @@ export function AppSidebar({
             {visiblePage === "home" && <HomeContext selectedMatterId={selectedMatterId} onSelectMatter={(id) => finishTemporaryAction(() => onSelectMatter(id))()} onViewAllMatters={finishTemporaryAction(onShowAllMatters)} />}
             {visiblePage === "ask" && <AskContext mode={askMode} items={askHistory} selectedId={selectedHistoryId} onSelect={(id) => finishTemporaryAction(() => onSelectHistory(id))()} onNew={finishTemporaryAction(onNewConversation)} />}
             {visiblePage === "matters" && (selectedMatter ? (
-              <SelectedMatterContext matter={selectedMatter} matterPage={matterPage} isMatterNavigationActive={globalPage === "matters"} onMatterPageChange={(page) => finishTemporaryAction(() => onMatterPageChange(page))()} onSwitchMatter={onSwitchMatter} onShowAllMatters={finishTemporaryAction(onShowAllMatters)} />
+              <>
+                <SelectedMatterContext matter={selectedMatter} matterPage={matterPage} isMatterNavigationActive={globalPage === "matters"} onMatterPageChange={(page) => finishTemporaryAction(() => onMatterPageChange(page))()} onSwitchMatter={onSwitchMatter} onShowAllMatters={finishTemporaryAction(onShowAllMatters)} />
+                <MatterStorageWidget />
+              </>
             ) : (
               <AllMattersContext selectedId={selectedMatterId} onSelect={(id) => finishTemporaryAction(() => onSelectMatter(id))()} onCreate={finishTemporaryAction(onCreateMatter)} />
             ))}
