@@ -3,7 +3,7 @@
 .hd-main-col { min-width:0; min-height:0; display:flex; flex-direction:column; gap:18px; }
 .hd-main-col .hd-matters-table { flex:1; min-height:0; display:flex; flex-direction:column; }
 
-.hd-top-row { display:flex; align-items:stretch; gap:18px; }
+.hd-top-row { display:flex; align-items:center; gap:18px; }
 .hd-greeting { flex:1 1 auto; min-width:0; padding:4px 0; }
 .hd-greeting>span { color:var(--muted-foreground); font-size:10px; font-weight:680; letter-spacing:.12em; text-transform:uppercase; }
 .hd-greeting h1 { margin:7px 0 5px; font-family:var(--font-instrument); font-size:36px; font-weight:400; line-height:1.05; }
@@ -11,7 +11,7 @@
 .hd-greeting>div { display:flex; gap:9px; margin-top:15px; }
 
 .hd-kpis { flex:0 0 auto; display:grid; grid-template-columns:repeat(2,220px); gap:8px; }
-.hd-kpi { display:flex; flex-direction:column; justify-content:space-between; min-height:110px; padding:12px 12px; border:1px solid var(--border); border-radius:10px; background:color-mix(in srgb,var(--card) 90%,var(--secondary)); color:inherit; text-align:left; }
+.hd-kpi { display:flex; flex-direction:column; justify-content:space-between; min-height:126px; padding:12px 12px; border:1px solid var(--border); border-radius:10px; background:color-mix(in srgb,var(--card) 90%,var(--secondary)); color:inherit; text-align:left; }
 .hd-kpi:hover { border-color:color-mix(in srgb,var(--primary) 35%,var(--border)); }
 .hd-kpi-head { width:100%; display:grid; grid-template-columns:30px minmax(0,1fr) 14px; align-items:center; gap:7px; }.hd-kpi-symbol { width:30px; height:30px; display:grid; place-items:center; border-radius:8px; background:var(--muted); color:var(--primary); }.hd-kpi-head>small { color:var(--foreground); font-size:11px; font-weight:640; line-height:1.2; }.hd-kpi-head>svg { color:var(--muted-foreground); }.hd-kpi-body { width:100%; display:flex; align-items:flex-end; gap:11px; }.hd-kpi-body>strong { flex:0 0 auto; font-size:31px; font-weight:570; line-height:.9; }.hd-kpi-lines { min-width:0; display:flex; flex-direction:column; gap:2px; padding-left:10px; border-left:1px solid var(--border); }.hd-kpi-lines i { color:var(--muted-foreground); font-size:8.5px; font-style:normal; line-height:1.22; }
 
